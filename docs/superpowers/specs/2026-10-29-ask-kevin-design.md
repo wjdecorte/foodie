@@ -2,6 +2,7 @@
 
 Status: **DRAFT v2 for review. No code until approved.**
 Date: 2026-10-29
+Revision 3: Yelp dropped from v1 (user decision, cost and terms; Google ratings only); coordinates come from the Google match; DPH read via the portal's internal JSON endpoints.
 Revision 2: renamed to Ask Kevin; northern Fulton defined by city list; design checked against Impeccable v4.8.0; testing strategy expanded.
 
 ## 1. Purpose and scope
@@ -15,7 +16,7 @@ A restaurant picker that answers "where should we eat tonight?" for a small pers
 | Audience | Personal / small group first; public product is a possible later step |
 | Geography (v1) | Cherokee, Forsyth and Cobb counties in full, plus northern Fulton defined by city: Milton, Alpharetta, Roswell, Johns Creek, Sandy Springs, Dunwoody (Georgia) |
 | v1 features | Browse + filter, restaurant detail, shortlist/favorites, "pick one for me", map view, accounts and sharing |
-| Third-party data | Live lookups for Google/Yelp with light caching; own database for our data (health scores, favorites) |
+| Third-party data | Live lookups for Google (Yelp deferred after v1) with light caching; own database for our data (health scores, favorites) |
 | Health data | Scheduled ingest from the DPH inspections portal |
 | Stack | TypeScript end to end; web first, Expo/React Native mobile later |
 | Look and feel | Warm and friendly |
