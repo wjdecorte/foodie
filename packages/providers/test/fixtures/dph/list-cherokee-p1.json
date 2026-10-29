@@ -1,0 +1,72 @@
+[
+ {
+  "mapAddress": "3635 UNIVETER RD \r\nCANTON, GA 30115",
+  "columns": {
+   "0": "3635 UNIVETER RD \r\nCANTON, GA 30115",
+   "1": "Phone Number: ",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: 028-1298",
+   "4": "Last Inspection Score: 100",
+   "5": "Last Inspection Date: 10-23-2026",
+   "6": "For More Information Call: (770) 479-0444"
+  },
+  "id": "ODkwMjgz",
+  "name": "Indian Knoll Elementary"
+ },
+ {
+  "mapAddress": "6236 HOLLY SPRINGS PKWY STE D2 \r\nWOODSTOCK, GA 30188",
+  "columns": {
+   "0": "6236 HOLLY SPRINGS PKWY STE D2 \r\nWOODSTOCK, GA 30188",
+   "1": "Phone Number: (678) 631-7242",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: 028-1740",
+   "4": "Last Inspection Score: 97",
+   "5": "Last Inspection Date: 10-23-2026",
+   "6": "For More Information Call: (770) 479-0444"
+  },
+  "id": "Nzk1MzgxNA==",
+  "name": "Marco's Pizza"
+ },
+ {
+  "mapAddress": "6242 OLD HWY 5 UNIT A-1 \r\nWOODSTOCK, GA 30188",
+  "columns": {
+   "0": "6242 OLD HWY 5 UNIT A-1 \r\nWOODSTOCK, GA 30188",
+   "1": "Phone Number: (404) 488-7638",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: 028-2137",
+   "4": "Last Inspection Score: 96",
+   "5": "Last Inspection Date: 10-23-2026",
+   "6": "For More Information Call: (770) 479-0444"
+  },
+  "id": "MTIyNzg5NzE=",
+  "name": "Susto's Taco Bar"
+ },
+ {
+  "mapAddress": "9040 HWY 92 \r\nWOODSTOCK, GA 30188",
+  "columns": {
+   "0": "9040 HWY 92 \r\nWOODSTOCK, GA 30188",
+   "1": "Phone Number: (770) 575-3670",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: FSP-028-000799",
+   "4": "Last Inspection Score: 91",
+   "5": "Last Inspection Date: 10-22-2026",
+   "6": "For More Information Call: (770) 479-0444"
+  },
+  "id": "MTI5NzY1MzM=",
+  "name": "Smoothie King"
+ },
+ {
+  "mapAddress": "225 REFORMATION PKWY STE 402 \r\nCANTON, GA 30114",
+  "columns": {
+   "0": "225 REFORMATION PKWY STE 402 \r\nCANTON, GA 30114",
+   "1": "Phone Number: (678) 727-6423",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: FSP-028-000970",
+   "4": "Last Inspection Score: 90",
+   "5": "Last Inspection Date: 10-22-2026",
+   "6": "For More Information Call: (770) 479-0444"
+  },
+  "id": "MTI5OTQ1ODQ=",
+  "name": "Campania"
+ }
+]

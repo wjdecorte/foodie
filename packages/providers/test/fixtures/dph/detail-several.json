@@ -1,0 +1,134 @@
+[
+ {
+  "printablePath": "REDACTED",
+  "inspectionId": 57559685,
+  "facilityId": "ODc1ODAz",
+  "columns": {
+   "0": "Date: 10-28-2026",
+   "1": "Inspection Purpose: Routine",
+   "2": "Score: 99",
+   "3": "Inspector: REDACTED"
+  },
+  "violations": {
+   "0": [
+    "15B - warewashing facilities: installed, maintained, used; test strips",
+    "511-6-1.05(3)(h),(i),(j) - temperature measuring device, manual warewashing;  sanitizing solutions, testing device  (pf)",
+    "Points: 1",
+    "Corrected during inspection?: No",
+    "Repeat: No",
+    "Inspector Notes: Observed lack of quat test strips in facility. CA: Advised PIC to obtain "
+   ]
+  }
+ },
+ {
+  "printablePath": "REDACTED",
+  "inspectionId": 57522946,
+  "facilityId": "ODc1ODAz",
+  "columns": {
+   "0": "Date: 04-07-2026",
+   "1": "Inspection Purpose: Routine",
+   "2": "Score: 99",
+   "3": "Inspector: REDACTED"
+  },
+  "violations": {
+   "0": [
+    "14B - utensils, equipment and linens: properly stored, dried, handled",
+    "511-6-1.05(10)(a) - equipment & utensils, air-drying required  (c)",
+    "Points: 1",
+    "Corrected during inspection?: No",
+    "Repeat: No",
+    "Inspector Notes: Observed multiple food containers stored clean that were wet stacked in s"
+   ]
+  }
+ },
+ {
+  "printablePath": "REDACTED",
+  "inspectionId": 57488885,
+  "facilityId": "ODc1ODAz",
+  "columns": {
+   "0": "Date: 09-30-2025",
+   "1": "Inspection Purpose: Routine",
+   "2": "Score: 100",
+   "3": "Inspector: REDACTED"
+  },
+  "violations": {}
+ },
+ {
+  "printablePath": "REDACTED",
+  "inspectionId": 57459173,
+  "facilityId": "ODc1ODAz",
+  "columns": {
+   "0": "Date: 04-01-2025",
+   "1": "Inspection Purpose: Routine",
+   "2": "Score: 100",
+   "3": "Inspector: REDACTED"
+  },
+  "violations": {}
+ },
+ {
+  "printablePath": "REDACTED",
+  "inspectionId": 57425209,
+  "facilityId": "ODc1ODAz",
+  "columns": {
+   "0": "Date: 09-03-2024",
+   "1": "Inspection Purpose: Routine",
+   "2": "Score: 90",
+   "3": "Inspector: REDACTED"
+  },
+  "violations": {
+   "0": [
+    "3-1C - food in good condition, safe, and unadulterated",
+    "511-6-1.04(3)(e) - package integrity  (pf)",
+    "Points: 9",
+    "Corrected during inspection?: No",
+    "Repeat: No",
+    "Inspector Notes: Observed more than 3 dented cans in dry storage area and in bar area in m"
+   ],
+   "1": [
+    "14B - utensils, equipment and linens: properly stored, dried, handled",
+    "511-6-1.05(10)(a) - equipment & utensils, air-drying required  (c)",
+    "Points: 1",
+    "Corrected during inspection?: No",
+    "Repeat: No",
+    "Inspector Notes: Observed multiple food containers stored clean that were wet stacked in s"
+   ]
+  }
+ },
+ {
+  "printablePath": "REDACTED",
+  "inspectionId": 57393885,
+  "facilityId": "ODc1ODAz",
+  "columns": {
+   "0": "Date: 02-21-2024",
+   "1": "Inspection Purpose: Routine",
+   "2": "Score: 93",
+   "3": "Inspector: REDACTED"
+  },
+  "violations": {
+   "0": [
+    "2-2D - adequate handwashing facilities supplied & accessible",
+    "511-6-1.07(3)(b) - hand drying provision (pf)",
+    "Points: 4",
+    "Corrected during inspection?: Yes",
+    "Repeat: No",
+    "Inspector Notes: Observed no paper towel at the hand sink at the far right end of the gril"
+   ],
+   "1": [
+    "2-2D - adequate handwashing facilities supplied & accessible",
+    "511-6-1.06(2)(o) - using a handwashing sink- operation & maintenance (pf)",
+    "Points: 4",
+    "Corrected during inspection?: Yes",
+    "Repeat: No",
+    "Inspector Notes: Observed an employee washing a coffee grinder in the hand sink for the di"
+   ],
+   "2": [
+    "12B - personal cleanliness",
+    "511-6-1.03(5)(g) - jewelry  (c)",
+    "Points: 3",
+    "Corrected during inspection?: Yes",
+    "Repeat: No",
+    "Inspector Notes: Observed several employees wearing watches while prepping and cooking foo"
+   ]
+  }
+ }
+]

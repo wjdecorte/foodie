@@ -1,0 +1,72 @@
+[
+ {
+  "mapAddress": "2166 PEACHTREE N \r\nATLANTA, GA 30309",
+  "columns": {
+   "0": "2166 PEACHTREE N \r\nATLANTA, GA 30309",
+   "1": "Phone Number: (404) 351-2442",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: 1-1502*",
+   "4": "Last Inspection Score: 99",
+   "5": "Last Inspection Date: 10-28-2026",
+   "6": "For More Information Call: (770) 520-7500 ext. "
+  },
+  "id": "ODc1ODAz",
+  "name": "Houston's"
+ },
+ {
+  "mapAddress": "1192 NORTH HIGHLAND AVE \r\nATLANTA, GA 30306",
+  "columns": {
+   "0": "1192 NORTH HIGHLAND AVE \r\nATLANTA, GA 30306",
+   "1": "Phone Number: (404) 876-8816",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: (1-2604)",
+   "4": "Last Inspection Score: 91",
+   "5": "Last Inspection Date: 10-28-2026",
+   "6": "For More Information Call: (770) 520-7500 ext. "
+  },
+  "id": "ODc2ODgx",
+  "name": "San Francisco Coffee Roasting"
+ },
+ {
+  "mapAddress": "1181 UNITED AVE \r\nATLANTA, GA 30316",
+  "columns": {
+   "0": "1181 UNITED AVE \r\nATLANTA, GA 30316",
+   "1": "Phone Number: (404) 622-4254",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: (1-3369)",
+   "4": "Last Inspection Score: 88",
+   "5": "Last Inspection Date: 10-28-2026",
+   "6": "For More Information Call: (770) 520-7500 ext. "
+  },
+  "id": "ODc3NjMw",
+  "name": "Zesto's #7"
+ },
+ {
+  "mapAddress": "500 10TH ST NE \r\nATLANTA, GA 30309",
+  "columns": {
+   "0": "500 10TH ST NE \r\nATLANTA, GA 30309",
+   "1": "Phone Number: (404) 249-0001",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: 1-17676",
+   "4": "Last Inspection Score: 93",
+   "5": "Last Inspection Date: 10-28-2026",
+   "6": "For More Information Call: (770) 520-7500 ext. "
+  },
+  "id": "ODgxMjky",
+  "name": "Park Tavern Brewery And Restaurant"
+ },
+ {
+  "mapAddress": "1578 PIEDMONT AVE \r\nATLANTA, GA 30324",
+  "columns": {
+   "0": "1578 PIEDMONT AVE \r\nATLANTA, GA 30324",
+   "1": "Phone Number: (404) 875-1522",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: 1-19535*",
+   "4": "Last Inspection Score: 93",
+   "5": "Last Inspection Date: 10-28-2026",
+   "6": "For More Information Call: (770) 520-7500 ext. "
+  },
+  "id": "ODgyMTc2",
+  "name": "Smith's Olde Bar"
+ }
+]

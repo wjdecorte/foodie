@@ -1,0 +1,100 @@
+[
+ {
+  "printablePath": "REDACTED",
+  "inspectionId": 57558957,
+  "facilityId": "MTMwMDYwMjU=",
+  "columns": {
+   "0": "Date: 10-23-2026",
+   "1": "Inspection Purpose: Routine",
+   "2": "Score: 75",
+   "3": "Inspector: REDACTED"
+  },
+  "violations": {
+   "0": [
+    "2-2B - proper eating, tasting, drinking, or tobacco use",
+    "511-6-1.03(5)(k)1&2 - eating, drinking, or using tobacco  (c)",
+    "Points: 4",
+    "Corrected during inspection?: No",
+    "Repeat: No",
+    "Inspector Notes: Observed employee foods and beverages on prep top areas and stored above "
+   ],
+   "1": [
+    "2-2D - adequate handwashing facilities supplied & accessible",
+    "511-6-1.06(2)(g) - handwashing sinks, nos/capacities (pf)",
+    "Points: 4",
+    "Corrected during inspection?: No",
+    "Repeat: No",
+    "Inspector Notes: EHS observed hand sink in kitchen has been removed. Corrective action: in"
+   ],
+   "2": [
+    "4-1A - food separated and protected",
+    "511-6-1.04(4)(c)1(i)(ii)(iii)(v)(vi)(vii)(viii) - packaged & unpackaged food separation, packaging, and segregation  (p, c)",
+    "Points: 9",
+    "Corrected during inspection?: Yes",
+    "Repeat: No",
+    "Inspector Notes: Observed improper vertical separation of raw animal foods and ready-to-ea"
+   ],
+   "3": [
+    "6-1A - proper cold holding temperatures",
+    "511-6-1.04(6)(f) - time/temperature control for safety; cold holding   (p)",
+    "Points: 9",
+    "Corrected during inspection?: Yes",
+    "Repeat: No",
+    "Inspector Notes: Observed fish stored on the counter top at 45F. COS-discarded. CA: Ensure"
+   ],
+   "4": [
+    "6-1A - proper cold holding temperatures",
+    "511-6-1.04(6)(f) - time/temperature control for safety; cold holding   (p)",
+    "Points: 9",
+    "Corrected during inspection?: Yes",
+    "Repeat: No",
+    "Inspector Notes: Observed dessert display cooler holding TCS desserts at or above 41F, pum"
+   ],
+   "5": [
+    "6-1B - proper hot holding temperatures",
+    null,
+    "Points: 9",
+    "Corrected during inspection?: Yes",
+    "Repeat: No",
+    "Inspector Notes: Observed chicken livers hot held in the warmer not held at or above 135F."
+   ],
+   "6": [
+    "11C - approved thawing methods used",
+    "511-6-1.04(6)(c) - thawing  (c)",
+    "Points: 3",
+    "Corrected during inspection?: No",
+    "Repeat: No",
+    "Inspector Notes: Observed potentially hazardous food thawed in tubes of standing water. CA"
+   ],
+   "7": [
+    "11C - approved thawing methods used",
+    "511-6-1.04(6)(c) - thawing  (c)",
+    "Points: 3",
+    "Corrected during inspection?: Yes",
+    "Repeat: No",
+    "Inspector Notes: Observed ROP fish that had been thawed in ROP. COS- Discarded.\r\nCA: Reduc"
+   ]
+  }
+ },
+ {
+  "printablePath": "REDACTED",
+  "inspectionId": 57480142,
+  "facilityId": "MTMwMDYwMjU=",
+  "columns": {
+   "0": "Date: 08-08-2025",
+   "1": "Inspection Purpose: Initial",
+   "2": "Score: 91",
+   "3": "Inspector: REDACTED"
+  },
+  "violations": {
+   "0": [
+    "6-1A - proper cold holding temperatures",
+    "511-6-1.04(6)(f) - time/temperature control for safety; cold holding   (p)",
+    "Points: 9",
+    "Corrected during inspection?: Yes",
+    "Repeat: No",
+    "Inspector Notes: Observed creamers out of temperature at the coffee bar. COS- discarded.  "
+   ]
+  }
+ }
+]

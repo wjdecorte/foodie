@@ -1,0 +1,72 @@
+[
+ {
+  "mapAddress": "1175 BUFORD HWY STE 200 \r\nCUMMING, GA 30041",
+  "columns": {
+   "0": "1175 BUFORD HWY STE 200 \r\nCUMMING, GA 30041",
+   "1": "Phone Number: ",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: 058-FS-2015-05039",
+   "4": "Last Inspection Score: 99",
+   "5": "Last Inspection Date: 10-28-2026",
+   "6": "For More Information Call: (770) 781-6909"
+  },
+  "id": "MzE0NDc1OQ==",
+  "name": "Smoothie King"
+ },
+ {
+  "mapAddress": "4090 JOHNS CREEK PKWY STE A \r\nSUWANEE, GA 30024",
+  "columns": {
+   "0": "4090 JOHNS CREEK PKWY STE A \r\nSUWANEE, GA 30024",
+   "1": "Phone Number: (770) 495-8734",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: FSP-058-000524",
+   "4": "Last Inspection Score: 86",
+   "5": "Last Inspection Date: 10-28-2026",
+   "6": "For More Information Call: (770) 781-6909"
+  },
+  "id": "MTI3NzI3Mzc=",
+  "name": "Lalito's Mexian Bar & Grill"
+ },
+ {
+  "mapAddress": "6710 TOWN SQ STE 120 \r\nALPHARETTA, GA 30005",
+  "columns": {
+   "0": "6710 TOWN SQ STE 120 \r\nALPHARETTA, GA 30005",
+   "1": "Phone Number: (678) 362-2874",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: FSP-058-000557",
+   "4": "Last Inspection Score: 90",
+   "5": "Last Inspection Date: 10-28-2026",
+   "6": "For More Information Call: (770) 781-6909"
+  },
+  "id": "MTI3NzM0MDY=",
+  "name": "Eclipse di Luna"
+ },
+ {
+  "mapAddress": "2800 HOLTZCLAW RD \r\nCUMMING, GA 30041",
+  "columns": {
+   "0": "2800 HOLTZCLAW RD \r\nCUMMING, GA 30041",
+   "1": "Phone Number: (770) 781-2240",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: 30580348",
+   "4": "Last Inspection Score: 100",
+   "5": "Last Inspection Date: 10-27-2026",
+   "6": "For More Information Call: (770) 781-6909"
+  },
+  "id": "MzEzOTQ4Ng==",
+  "name": "CHATTAHOOCHEE ELEMENTARY SCHOOL"
+ },
+ {
+  "mapAddress": "540 LAKE CENTER PKWY STE 105 \r\nCUMMING, GA 30040",
+  "columns": {
+   "0": "540 LAKE CENTER PKWY STE 105 \r\nCUMMING, GA 30040",
+   "1": "Phone Number: (770) 205-6032",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: FSP-058-001038",
+   "4": "Last Inspection Score: 75",
+   "5": "Last Inspection Date: 10-23-2026",
+   "6": "For More Information Call: (770) 781-6909"
+  },
+  "id": "MTMwMDYwMjU=",
+  "name": "Station House of Cumming"
+ }
+]

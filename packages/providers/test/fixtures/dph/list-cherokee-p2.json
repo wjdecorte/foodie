@@ -1,0 +1,72 @@
+[
+ {
+  "mapAddress": "145 PARK CENTER DR \r\nCANTON, GA 30114",
+  "columns": {
+   "0": "145 PARK CENTER DR \r\nCANTON, GA 30114",
+   "1": "Phone Number: (770) 231-6880",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: FSP-028-001021",
+   "4": "Last Inspection Score: 77",
+   "5": "Last Inspection Date: 10-22-2026",
+   "6": "For More Information Call: (770) 479-0444"
+  },
+  "id": "MTMwMDAyNjk=",
+  "name": "Holiday Inn Express & Suites"
+ },
+ {
+  "mapAddress": "9550 MAIN ST \r\nWOODSTOCK, GA 30188",
+  "columns": {
+   "0": "9550 MAIN ST \r\nWOODSTOCK, GA 30188",
+   "1": "Phone Number: (678) 498-8243",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: 028-1531",
+   "4": "Last Inspection Score: 97",
+   "5": "Last Inspection Date: 10-21-2026",
+   "6": "For More Information Call: (770) 479-0444"
+  },
+  "id": "MzEyNzcyNA==",
+  "name": "Habaneros Taqueria"
+ },
+ {
+  "mapAddress": "2210 HOLLY SPRINGS PKWY STE 136 \r\nCANTON, GA 30115",
+  "columns": {
+   "0": "2210 HOLLY SPRINGS PKWY STE 136 \r\nCANTON, GA 30115",
+   "1": "Phone Number: (770) 720-0062",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: 028-1585",
+   "4": "Last Inspection Score: 85",
+   "5": "Last Inspection Date: 10-21-2026",
+   "6": "For More Information Call: (770) 479-0444"
+  },
+  "id": "MzEzMDQ0Ng==",
+  "name": "Las Palmas 9"
+ },
+ {
+  "mapAddress": "2126 SIXES RD \r\nCANTON, GA 30114",
+  "columns": {
+   "0": "2126 SIXES RD \r\nCANTON, GA 30114",
+   "1": "Phone Number: (858) 842-8632",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: FSP-028-001085",
+   "4": "Last Inspection Score: 100",
+   "5": "Last Inspection Date: 10-21-2026",
+   "6": "For More Information Call: (770) 479-0444"
+  },
+  "id": "MTMwMDY0MTM=",
+  "name": "Cherokee Classical Academy"
+ },
+ {
+  "mapAddress": "170 NORTH ST \r\nCANTON, GA 30114",
+  "columns": {
+   "0": "170 NORTH ST \r\nCANTON, GA 30114",
+   "1": "Phone Number: (770) 213-8970",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: 028-1790",
+   "4": "Last Inspection Score: 86",
+   "5": "Last Inspection Date: 10-20-2026",
+   "6": "For More Information Call: (770) 479-0444"
+  },
+  "id": "Nzk1NjYyMg==",
+  "name": "Local on North"
+ }
+]

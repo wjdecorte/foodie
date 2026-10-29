@@ -1,0 +1,72 @@
+[
+ {
+  "mapAddress": "2030 CUMMING HWY STE 100 \r\nCANTON, GA 30115",
+  "columns": {
+   "0": "2030 CUMMING HWY STE 100 \r\nCANTON, GA 30115",
+   "1": "Phone Number: (770) 345-8451",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: 028-1456",
+   "4": "Last Inspection Score: 96",
+   "5": "Last Inspection Date: 10-27-2026",
+   "6": "For More Information Call: (770) 479-0444"
+  },
+  "id": "MjgxNzk2OQ==",
+  "name": "Starbucks 18730"
+ },
+ {
+  "mapAddress": "8040 HWY 92 \r\nWOODSTOCK, GA 30189",
+  "columns": {
+   "0": "8040 HWY 92 \r\nWOODSTOCK, GA 30189",
+   "1": "Phone Number: (678) 956-6200",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: FSP-028-000897",
+   "4": "Last Inspection Score: 83",
+   "5": "Last Inspection Date: 10-27-2026",
+   "6": "For More Information Call: (770) 479-0444"
+  },
+  "id": "MTI5ODUzNTc=",
+  "name": "City Barbeque"
+ },
+ {
+  "mapAddress": "1133 HIGHWAY 92 \r\nACWORTH, GA 30102",
+  "columns": {
+   "0": "1133 HIGHWAY 92 \r\nACWORTH, GA 30102",
+   "1": "Phone Number: (678) 574-6997",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: 028-0627",
+   "4": "Last Inspection Score: 80",
+   "5": "Last Inspection Date: 10-25-2026",
+   "6": "For More Information Call: (770) 479-0444"
+  },
+  "id": "NTg4ODU1",
+  "name": "Waffle House 1309"
+ },
+ {
+  "mapAddress": "5399 BELLS FERRY RD STE 1 \r\nACWORTH, GA 30102",
+  "columns": {
+   "0": "5399 BELLS FERRY RD STE 1 \r\nACWORTH, GA 30102",
+   "1": "Phone Number: (770) 294-2512",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: 028-2127",
+   "4": "Last Inspection Score: 83",
+   "5": "Last Inspection Date: 10-25-2026",
+   "6": "For More Information Call: (770) 479-0444"
+  },
+  "id": "MTIyNzk1NTQ=",
+  "name": "El Atoron"
+ },
+ {
+  "mapAddress": "6468 HWY 92 STE 210 \r\nACWORTH, GA 30102",
+  "columns": {
+   "0": "6468 HWY 92 STE 210 \r\nACWORTH, GA 30102",
+   "1": "Phone Number: (626) 421-9459",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: FSP-028-000971",
+   "4": "Last Inspection Score: 80",
+   "5": "Last Inspection Date: 10-25-2026",
+   "6": "For More Information Call: (770) 479-0444"
+  },
+  "id": "MTI5OTQ2MTY=",
+  "name": "Mexi Snacks"
+ }
+]

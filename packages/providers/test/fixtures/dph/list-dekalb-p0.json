@@ -1,0 +1,72 @@
+[
+ {
+  "mapAddress": "2112 SEAMAN CIR \r\nCHAMBLEE, GA 30341",
+  "columns": {
+   "0": "2112 SEAMAN CIR \r\nCHAMBLEE, GA 30341",
+   "1": "Phone Number: (770) 451-4131",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: FS044-660052",
+   "4": "Last Inspection Score: 100",
+   "5": "Last Inspection Date: 10-28-2026",
+   "6": "For More Information Call: (404) 508-7900"
+  },
+  "id": "MTIyOTQyNDE=",
+  "name": "HUNTLEY HILLS ELEMENTARY"
+ },
+ {
+  "mapAddress": "2106 COLUMBIA DR \r\nDECATUR, GA 30032",
+  "columns": {
+   "0": "2106 COLUMBIA DR \r\nDECATUR, GA 30032",
+   "1": "Phone Number: (404) 284-8720",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: FS044-660106",
+   "4": "Last Inspection Score: 100",
+   "5": "Last Inspection Date: 10-28-2026",
+   "6": "For More Information Call: (404) 508-7900"
+  },
+  "id": "MTIyOTQyODU=",
+  "name": "COLUMBIA HIGH SCHOOL"
+ },
+ {
+  "mapAddress": "5082 BUFORD HWY \r\nDORAVILLE, GA 30340",
+  "columns": {
+   "0": "5082 BUFORD HWY \r\nDORAVILLE, GA 30340",
+   "1": "Phone Number: (770) 986-9568",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: FS044-882580",
+   "4": "Last Inspection Score: 75",
+   "5": "Last Inspection Date: 10-28-2026",
+   "6": "For More Information Call: (404) 508-7900"
+  },
+  "id": "MTIyOTYyMDI=",
+  "name": "MARISCOS EL VENENO"
+ },
+ {
+  "mapAddress": "3979 BUFORD HIGHWAY,  SUITE 113 \r\nATLANTA, GA 30345",
+  "columns": {
+   "0": "3979 BUFORD HIGHWAY,  SUITE 113 \r\nATLANTA, GA 30345",
+   "1": "Phone Number: ",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: FS044-887213",
+   "4": "Last Inspection Score: 93",
+   "5": "Last Inspection Date: 10-28-2026",
+   "6": "For More Information Call: (404) 508-7900"
+  },
+  "id": "MTIyOTk3ODM=",
+  "name": "HONG KONG CITY"
+ },
+ {
+  "mapAddress": "3557 MEMORIAL DR \r\nDECATUR, GA 30032",
+  "columns": {
+   "0": "3557 MEMORIAL DR \r\nDECATUR, GA 30032",
+   "1": "Phone Number: (404) 288-7777",
+   "2": "Permit Type: Food Service",
+   "3": "Permit Number: FS044-887499",
+   "4": "Last Inspection Score: 86",
+   "5": "Last Inspection Date: 10-28-2026",
+   "6": "For More Information Call: (404) 508-7900"
+  },
+  "id": "MTIzMDAwNTE=",
+  "name": "NEW ATLANTA BEST WING"
+ }
+]
