@@ -6,3 +6,6 @@ coverage/
 .env*
 .superpowers/
 *.log
+*.tsbuildinfo
+.DS_Store
+next-env.d.ts
