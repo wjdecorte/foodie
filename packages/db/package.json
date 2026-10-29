@@ -11,6 +11,15 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@askkevin/core": "workspace:*"
+    "@askkevin/core": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@testcontainers/postgresql": "^12.2.1",
+    "@types/node": "^26.6.6",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
+    "testcontainers": "^12.2.1"
   }
 }
