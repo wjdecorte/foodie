@@ -35,6 +35,11 @@ describe("parseEstablishmentList", () => {
     expect(parseEstablishmentList(empty, "Fulton")).toEqual([]);
   });
 
+  it("takes the city from the last line of a 3-line address", () => {
+    const p = [{ id: "x", name: "y", mapAddress: "1 A ST \r\nBLDG 2 \r\nMARIETTA, GA 30060", columns: { "0": "Permit Type: Food Service" } }];
+    expect(parseEstablishmentList(p, "Cobb")[0]).toMatchObject({ address: "1 A ST, BLDG 2", city: "MARIETTA" });
+  });
+
   it("splits a zip+4 address", () => {
     const [r] = parseEstablishmentList(cobb, "Cobb");
     expect(r).toMatchObject({ address: "5540 N ALLEN RD NW", city: "MABLETON" });

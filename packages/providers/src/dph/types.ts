@@ -13,7 +13,18 @@ export interface DphRecord {
 }
 
 export interface DphSource {
-  listEstablishments(county: string): Promise<DphRecord[]>;
+  /** One zero-based page (5 records); [] past the end. Throws DphLayoutError if page 0 is empty. */
+  listEstablishmentsPage(county: string, page: number): Promise<DphRecord[]>;
+  /**
+   * Convenience crawl of every page, deduped by dphId (first wins). Ends on an empty page or a
+   * page adding no new ids. Pages shift while a long crawl runs (the portal sorts by last
+   * inspection date), so a completed crawl may miss records; re-crawl periodically.
+   * Throws DphPageCapError (carrying `partial`) when `maxPages` (default 5000) is hit.
+   */
+  listEstablishments(
+    county: string,
+    opts?: { maxPages?: number; onPage?: (page: number, records: DphRecord[]) => void },
+  ): Promise<DphRecord[]>;
   getInspections(dphId: string): Promise<Inspection[]>;
 }
 
@@ -29,8 +40,6 @@ export interface DphSourceOptions {
   env?: Record<string, string | undefined>;
   /** Retries after the first attempt on 429/5xx/network errors. Default 3. */
   maxRetries?: number;
-  /** Safety cap on pages fetched per county listing. Default 2000. */
-  maxPages?: number;
 }
 
 /** The portal's response did not have the expected shape (it probably changed). */
@@ -54,5 +63,29 @@ export class DphRequestError extends Error {
     readonly status: number | null,
   ) {
     super(message);
+  }
+}
+
+/** Caller passed an unsupported county or page. */
+export class DphInputError extends Error {
+  override name = "DphInputError";
+}
+
+/** Circuit breaker is open after repeated failed calls; no network call was made. */
+export class DphCircuitOpenError extends Error {
+  override name = "DphCircuitOpenError";
+  constructor(readonly retryAt: number) {
+    super("DPH circuit breaker is open after repeated failures");
+  }
+}
+
+/** listEstablishments hit maxPages; `partial` holds the records gathered so far. */
+export class DphPageCapError extends Error {
+  override name = "DphPageCapError";
+  constructor(
+    readonly partial: DphRecord[],
+    maxPages: number,
+  ) {
+    super(`DPH pagination did not finish within ${maxPages} pages`);
   }
 }

@@ -3,7 +3,7 @@
   "mapAddress": "5540 N ALLEN RD NW \r\nMABLETON, GA 30126-2629",
   "columns": {
    "0": "5540 N ALLEN RD NW \r\nMABLETON, GA 30126-2629",
-   "1": "Phone Number: (770) 948-8200",
+   "1": "Phone Number: ",
    "2": "Permit Type: Food Service",
    "3": "Permit Number: .1-3101C",
    "4": "Last Inspection Score: 100",
@@ -17,7 +17,7 @@
   "mapAddress": "3505 BAKER RD NW STE 206 \r\nACWORTH, GA 30101-6304",
   "columns": {
    "0": "3505 BAKER RD NW STE 206 \r\nACWORTH, GA 30101-6304",
-   "1": "Phone Number: (678) 401-5903",
+   "1": "Phone Number: ",
    "2": "Permit Type: Food Service",
    "3": "Permit Number: FSP-033-004964",
    "4": "Last Inspection Score: 86",
@@ -31,7 +31,7 @@
   "mapAddress": "3900 LEGACY PARK BLVD \r\nKENNESAW, GA 30144-7322",
   "columns": {
    "0": "3900 LEGACY PARK BLVD \r\nKENNESAW, GA 30144-7322",
-   "1": "Phone Number: (678) 793-1814",
+   "1": "Phone Number: ",
    "2": "Permit Type: Food Service",
    "3": "Permit Number: FSP-033-007829",
    "4": "Last Inspection Score: 100",
@@ -45,7 +45,7 @@
   "mapAddress": "2579 S COBB DR SE \r\nSMYRNA, GA 30080-1865",
   "columns": {
    "0": "2579 S COBB DR SE \r\nSMYRNA, GA 30080-1865",
-   "1": "Phone Number: (404) 556-6480",
+   "1": "Phone Number: ",
    "2": "Permit Type: Food Service",
    "3": "Permit Number: FSP-033-007867",
    "4": "Last Inspection Score: 96",
@@ -59,7 +59,7 @@
   "mapAddress": "3505 BAKER RD NW STE 201 \r\nACWORTH, GA 30101-6304",
   "columns": {
    "0": "3505 BAKER RD NW STE 201 \r\nACWORTH, GA 30101-6304",
-   "1": "Phone Number: (770) 975-3030",
+   "1": "Phone Number: ",
    "2": "Permit Type: Food Service",
    "3": "Permit Number: FSP-033-000122",
    "4": "Last Inspection Score: 96",

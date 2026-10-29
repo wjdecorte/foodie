@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { createDphSource, DEFAULT_BASE_URL, USER_AGENT } from "./client";
-import { DphDisabledError, DphLayoutError, DphRequestError } from "./types";
+import {
+  DphCircuitOpenError,
+  DphDisabledError,
+  DphInputError,
+  DphLayoutError,
+  DphPageCapError,
+  DphRequestError,
+  type DphRecord,
+} from "./types";
 import p0 from "../../test/fixtures/dph/list-cherokee-p0.json";
 import p1 from "../../test/fixtures/dph/list-cherokee-p1.json";
 import p2 from "../../test/fixtures/dph/list-cherokee-p2.json";
@@ -36,7 +44,7 @@ function harness(respond: Responder, extra: Record<string, unknown> = {}) {
     env: {},
     ...extra,
   });
-  return { source, calls, sleeps };
+  return { source, calls, sleeps, tick: (ms: number) => void (clock += ms), now: () => clock };
 }
 const json = (body: unknown, status = 200) => res(JSON.stringify(body), status, { "content-type": "application/json" });
 const html500 = () => res("<html>500</html>", 500);
@@ -57,9 +65,62 @@ describe("listEstablishments", () => {
     expect(atob(q.keyword!)).toBe("");
   });
 
-  it("stops if pagination never terminates", async () => {
-    const { source } = harness(() => json(p0), { maxPages: 3 });
+  it("page 0 empty -> DphLayoutError (never a silent [])", async () => {
+    const { source } = harness(() => json(empty));
     await expect(source.listEstablishments("Cherokee")).rejects.toBeInstanceOf(DphLayoutError);
+    await expect(source.listEstablishmentsPage("Cherokee", 0)).rejects.toBeInstanceOf(DphLayoutError);
+  });
+
+  it("listEstablishmentsPage returns one page, [] past the end", async () => {
+    const { source, calls } = harness((u) => json(u.endsWith("/9999") ? empty : p1));
+    expect(await source.listEstablishmentsPage("cherokee", 1)).toHaveLength(5);
+    expect(await source.listEstablishmentsPage("Cherokee", 9999)).toEqual([]);
+    expect(calls).toHaveLength(2);
+  });
+
+  it("a portal that keeps returning the same page terminates after page 1", async () => {
+    const { source, calls } = harness(() => json(p0));
+    const recs = await source.listEstablishments("Cherokee");
+    expect(recs).toHaveLength(5);
+    expect(calls).toHaveLength(2);
+  });
+
+  it("dedupes shift-induced duplicates across pages (first wins)", async () => {
+    const shifted = [p0[4], ...p1.slice(0, 4)]; // last of page 0 slid onto page 1
+    const pages = [p0, shifted, empty];
+    const { source } = harness((_u, _i, n) => json(pages[n]));
+    const recs = await source.listEstablishments("Cherokee");
+    expect(recs).toHaveLength(9);
+    expect(new Set(recs.map((r) => r.dphId)).size).toBe(9);
+  });
+
+  it("cap error carries the partial records; onPage is called per page", async () => {
+    const mk = (n: number) => p0.map((r, i) => ({ ...r, id: `id-${n}-${i}` }));
+    const { source, calls } = harness((_u, _i, n) => json(mk(n)));
+    const seen: number[] = [];
+    const err = await source
+      .listEstablishments("Cherokee", { maxPages: 3, onPage: (p) => seen.push(p) })
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(DphPageCapError);
+    expect((err as DphPageCapError).partial).toHaveLength(15);
+    expect(seen).toEqual([0, 1, 2]);
+    expect(calls).toHaveLength(3);
+  });
+
+  it("onPage receives the records of each page", async () => {
+    const pages = [p0, empty];
+    const { source } = harness((_u, _i, n) => json(pages[n]));
+    const got: DphRecord[][] = [];
+    await source.listEstablishments("Cherokee", { onPage: (_p, r) => got.push(r) });
+    expect(got.map((r) => r.length)).toEqual([5, 0]);
+  });
+
+  it("rejects unknown counties and bad pages before any network call", async () => {
+    const { source, calls } = harness(() => json(p0));
+    await expect(source.listEstablishments("Gwinnett")).rejects.toBeInstanceOf(DphInputError);
+    await expect(source.listEstablishments("Fülton")).rejects.toBeInstanceOf(DphInputError);
+    await expect(source.listEstablishmentsPage("Cobb", -1)).rejects.toBeInstanceOf(DphInputError);
+    expect(calls).toHaveLength(0);
   });
 
   it("changed shape -> DphLayoutError", async () => {
@@ -81,7 +142,7 @@ describe("getInspections", () => {
     expect(calls[0]!.url).toBe(`${BASE}/inspectionsData/ODc1ODAz`);
   });
 
-  it("encodes ids with base64 padding/slashes", async () => {
+  it("url-encodes base64 padding in ids", async () => {
     const { source, calls } = harness(() => json(none));
     expect(await source.getInspections("MjgxNzk2OQ==")).toEqual([]);
     expect(calls[0]!.url).toBe(`${BASE}/inspectionsData/MjgxNzk2OQ%3D%3D`);
@@ -134,8 +195,75 @@ describe("politeness", () => {
     );
     expect(await source.getInspections("a")).toEqual([]);
     expect(calls).toHaveLength(3);
-    const backoffs = sleeps.filter((s) => s >= 2000);
-    expect(backoffs[1]!).toBeGreaterThan(backoffs[0]!);
+    expect(sleeps).toEqual([2000, 4000]);
+  });
+
+  it("delay holds across pages and retries", async () => {
+    const seq = [200, 500, 200, 200];
+    const pages = [p0, null, p1, empty];
+    const { source, calls } = harness((_u, _i, n) => (seq[n] === 200 ? json(pages[n]) : res("x", 500)));
+    await source.listEstablishments("Cherokee");
+    for (let i = 1; i < calls.length; i++) expect(calls[i]!.at - calls[i - 1]!.at).toBeGreaterThanOrEqual(1000);
+  });
+
+  it("measures pacing from request completion to next start", async () => {
+    const h = harness(() => {
+      h.tick(400);
+      return json(none);
+    });
+    await h.source.getInspections("a");
+    await h.source.getInspections("b");
+    expect(h.calls[1]!.at - h.calls[0]!.at).toBe(1400);
+  });
+
+  it("honours Retry-After seconds, HTTP-date and the 60 s cap, using the larger of it and backoff", async () => {
+    const h = harness(
+      (_u, _i, n) => {
+        const values = ["10", new Date(h.now() + 7000).toUTCString(), "9999", "1"];
+        return n < values.length ? res("x", n === 3 ? 503 : 429, { "retry-after": values[n]! }) : json(none);
+      },
+      { maxRetries: 4 },
+    );
+    await h.source.getInspections("a");
+    expect(h.sleeps).toEqual([10_000, 7000, 60_000, 16_000]);
+  });
+
+  it("sends an abort signal (timeout) and treats it as retryable", async () => {
+    let n = 0;
+    const { source, calls } = harness((_u, init) => {
+      expect(init?.signal).toBeDefined();
+      if (n++ === 0) throw new DOMException("timed out", "TimeoutError");
+      return json(none);
+    });
+    await source.getInspections("a");
+    expect(calls).toHaveLength(2);
+  });
+
+  it("cancels response bodies of retried and failed responses", async () => {
+    const cancel = vi.fn(async () => {});
+    const bad = (status: number) => ({ status, ok: false, headers: new Headers(), body: { cancel } }) as unknown as Res;
+    const seq = [bad(500), bad(403)];
+    const { source } = harness((_u, _i, n) => seq[n]!);
+    await expect(source.getInspections("a")).rejects.toBeInstanceOf(DphRequestError);
+    expect(cancel).toHaveBeenCalledTimes(2);
+  });
+
+  it("opens the circuit after 5 consecutive exhausted calls, half-opens after 5 minutes, resets on success", async () => {
+    let ok = false;
+    const h = harness(() => (ok ? json(none) : res("x", 500)), { maxRetries: 0 });
+    for (let i = 0; i < 5; i++) await expect(h.source.getInspections("a")).rejects.toBeInstanceOf(DphRequestError);
+    const before = h.calls.length;
+    await expect(h.source.getInspections("a")).rejects.toBeInstanceOf(DphCircuitOpenError);
+    expect(h.calls).toHaveLength(before);
+    h.tick(5 * 60_000 + 1);
+    await expect(h.source.getInspections("a")).rejects.toBeInstanceOf(DphRequestError); // half-open probe fails
+    await expect(h.source.getInspections("a")).rejects.toBeInstanceOf(DphCircuitOpenError);
+    h.tick(5 * 60_000 + 1);
+    ok = true;
+    expect(await h.source.getInspections("a")).toEqual([]);
+    ok = false;
+    for (let i = 0; i < 4; i++) await expect(h.source.getInspections("a")).rejects.toBeInstanceOf(DphRequestError);
+    await expect(h.source.getInspections("a")).rejects.toBeInstanceOf(DphRequestError); // 5th, counter was reset
   });
 
   it("retries network errors", async () => {
@@ -176,6 +304,22 @@ describe("kill switch", () => {
     await expect(source.listEstablishments("Cobb")).rejects.toBeInstanceOf(DphDisabledError);
     await expect(source.getInspections("a")).rejects.toBeInstanceOf(DphDisabledError);
     expect(calls).toHaveLength(0);
+  });
+
+  it.each(["FALSE", "0", "off", " Off "])("treats %j as disabled", async (v) => {
+    const { source, calls } = harness(() => json(none), { env: { DPH_INGEST_ENABLED: v } });
+    await expect(source.getInspections("a")).rejects.toBeInstanceOf(DphDisabledError);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("is re-checked at execution time, including during retry backoff", async () => {
+    const env: Record<string, string | undefined> = {};
+    const { source, calls } = harness(() => {
+      env.DPH_INGEST_ENABLED = "off";
+      return res("x", 500);
+    }, { env });
+    await expect(source.getInspections("a")).rejects.toBeInstanceOf(DphDisabledError);
+    expect(calls).toHaveLength(1);
   });
 });
 

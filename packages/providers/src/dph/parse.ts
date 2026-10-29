@@ -39,22 +39,23 @@ function layoutError(what: string, e: z.ZodError): DphLayoutError {
  * Parse one page of the portal's `search` response. The payload does not say which
  * county it was queried for, so the caller passes it.
  */
-export function parseEstablishmentList(payload: unknown, county = ""): DphRecord[] {
+export function parseEstablishmentList(payload: unknown, county: string): DphRecord[] {
   const parsed = facilitySchema.safeParse(payload);
   if (!parsed.success) throw layoutError("establishment list", parsed.error);
   return parsed.data.map((f) => {
     // "2030 CUMMING HWY STE 100 \r\nCANTON, GA 30115"
     const lines = f.mapAddress.split(/\r?\n/).map((s) => s.trim());
-    const cityLine = lines[1];
+    const cityLine = lines.length >= 2 ? lines[lines.length - 1] : undefined;
     const cityMatch = cityLine ? /^(.+?),\s*[A-Z]{2}\b/.exec(cityLine) : null;
+    const address = lines.slice(0, -1).filter(Boolean).join(", ");
     const type = labelled(f.columns, "Permit Type");
-    if (!cityMatch?.[1] || !lines[0] || !type) {
+    if (!cityMatch?.[1] || !address || !type) {
       throw new DphLayoutError(`Unexpected DPH address/permit layout for facility ${f.id}`);
     }
     return {
       dphId: f.id,
       name: f.name.trim(),
-      address: lines[0],
+      address,
       city: cityMatch[1].trim(),
       county,
       type,

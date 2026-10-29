@@ -46,15 +46,33 @@ We keep only `inspectionId` (-> `id`), the date (-> ISO `YYYY-MM-DD`) and the sc
 (integer 0-100). Entries with a blank score are skipped. Inspector names and violation
 details are never stored.
 
+## API
+
+- `listEstablishmentsPage(county, page)`: one zero-based page; `[]` past the end; page 0
+  empty throws `DphLayoutError` (a bad filter/encoding must not look like "no restaurants").
+  Use this for resumable, time-budgeted crawls.
+- `listEstablishments(county, {maxPages = 5000, onPage})`: convenience crawl, deduped by
+  `dphId` (first wins); ends on an empty page or a page with zero new ids. Pages shift
+  during long crawls, so a completed crawl may miss records; re-crawl weekly. At the cap it
+  throws `DphPageCapError` with `error.partial`.
+- County must be one of Cherokee, Forsyth, Cobb, Fulton, DeKalb (case-insensitive), else
+  `DphInputError` before any network call.
+
 ## Behaviour
 
 - Parsers validate with zod; any unexpected shape throws `DphLayoutError` (never `[]`).
 - `User-Agent: AskKevin/0.1 (+mailto:contact@example.invalid)`.
-- One request at a time; at least 1000 ms between requests (`delayMs` below 1000 is raised).
-- 429 / 5xx / network errors: exponential backoff (2 s, 4 s, 8 s), 3 retries, then
-  `DphRequestError`. Other 4xx fail immediately. Never bypass rate limits or protection.
-- Kill switch: env `DPH_INGEST_ENABLED=false` makes every call throw `DphDisabledError`
-  before any network access.
+- One request at a time; at least 1000 ms from the previous request's completion to the next
+  start (`delayMs` below 1000 is raised). Pacing state is per `createDphSource` instance:
+  use one instance per process.
+- 429 / 5xx / network errors / 30 s per-request timeout: exponential backoff (2 s, 4 s, 8 s),
+  3 retries, then `DphRequestError`. `Retry-After` on 429/503 (seconds or HTTP-date, capped at
+  60 s) is honoured if larger than the backoff. Retried/failed response bodies are cancelled.
+- Circuit breaker: after 5 consecutive failed calls (each having exhausted its retries) every
+  call throws `DphCircuitOpenError` for 5 minutes, then one probe is allowed; success resets. Other 4xx fail immediately. Never bypass rate limits or protection.
+- Kill switch: env `DPH_INGEST_ENABLED` set to `false`, `0` or `off` (case-insensitive) makes
+  every call throw `DphDisabledError` before any network access; it is re-checked before each
+  attempt, including retries.
 - Closed/inactive establishments: the search payload carries no status flag; they simply
   stop receiving inspections (the 24-month health window in core handles staleness).
 
@@ -62,6 +80,6 @@ details are never stored.
 
 Real responses captured 2026-10-29, trimmed: first page (5 records) per county of ours
 (Cherokee also pages 1-2 for pagination tests), two inspection details (6 and 2
-inspections) with inspector names, report paths and long notes redacted/truncated.
+inspections) with inspector names, report paths and phone numbers redacted and long notes truncated.
 `detail-none.json` (`[]`) and `list-empty.json` (`[]`, real response for an out-of-range
 page) are minimal; `changed-shape.json` is hand-made. No closed-place fixture was easy to find.

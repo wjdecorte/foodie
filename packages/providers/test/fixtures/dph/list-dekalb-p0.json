@@ -3,7 +3,7 @@
   "mapAddress": "2112 SEAMAN CIR \r\nCHAMBLEE, GA 30341",
   "columns": {
    "0": "2112 SEAMAN CIR \r\nCHAMBLEE, GA 30341",
-   "1": "Phone Number: (770) 451-4131",
+   "1": "Phone Number: ",
    "2": "Permit Type: Food Service",
    "3": "Permit Number: FS044-660052",
    "4": "Last Inspection Score: 100",
@@ -17,7 +17,7 @@
   "mapAddress": "2106 COLUMBIA DR \r\nDECATUR, GA 30032",
   "columns": {
    "0": "2106 COLUMBIA DR \r\nDECATUR, GA 30032",
-   "1": "Phone Number: (404) 284-8720",
+   "1": "Phone Number: ",
    "2": "Permit Type: Food Service",
    "3": "Permit Number: FS044-660106",
    "4": "Last Inspection Score: 100",
@@ -31,7 +31,7 @@
   "mapAddress": "5082 BUFORD HWY \r\nDORAVILLE, GA 30340",
   "columns": {
    "0": "5082 BUFORD HWY \r\nDORAVILLE, GA 30340",
-   "1": "Phone Number: (770) 986-9568",
+   "1": "Phone Number: ",
    "2": "Permit Type: Food Service",
    "3": "Permit Number: FS044-882580",
    "4": "Last Inspection Score: 75",
@@ -59,7 +59,7 @@
   "mapAddress": "3557 MEMORIAL DR \r\nDECATUR, GA 30032",
   "columns": {
    "0": "3557 MEMORIAL DR \r\nDECATUR, GA 30032",
-   "1": "Phone Number: (404) 288-7777",
+   "1": "Phone Number: ",
    "2": "Permit Type: Food Service",
    "3": "Permit Number: FS044-887499",
    "4": "Last Inspection Score: 86",
