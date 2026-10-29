@@ -1,14 +1,14 @@
 /** Ordered keyword -> tag rules; a raw category may match several tags. */
-const RULES: ReadonlyArray<readonly [string, string]> = [
-  ["american", "american"],
+const RULES: ReadonlyArray<readonly [string | RegExp, string]> = [
+  [/(?<!latin |south |central )\bamerican\b/, "american"],
   ["barbecue", "barbecue"],
   ["bbq", "barbecue"],
   ["burger", "burger"],
   ["chinese", "chinese"],
   ["dim sum", "chinese"],
   ["coffee", "coffee"],
-  ["cafe", "coffee"],
-  ["deli", "deli"],
+  [/\bcafes?\b/, "coffee"],
+  [/\bdeli(catessen)?s?\b/, "deli"],
   ["sandwich", "deli"],
   ["dessert", "dessert"],
   ["ice cream", "dessert"],
@@ -30,14 +30,14 @@ const RULES: ReadonlyArray<readonly [string, string]> = [
   ["vegetarian", "vegetarian"],
   ["vegan", "vegetarian"],
   ["vietnamese", "vietnamese"],
-  ["wing", "wings"],
+  [/\bwings?\b/, "wings"],
 ];
 
 export function normalizeCuisine(raw: string[]): string[] {
   const tags = new Set<string>();
   for (const r of raw) {
     const s = r.trim().toLowerCase().replace(/_/g, " ");
-    for (const [kw, tag] of RULES) if (s.includes(kw)) tags.add(tag);
+    for (const [kw, tag] of RULES) if (typeof kw === "string" ? s.includes(kw) : kw.test(s)) tags.add(tag);
   }
   if (tags.size === 0) tags.add("other");
   return [...tags].sort();

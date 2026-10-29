@@ -11,6 +11,28 @@ describe("normalizeCuisine", () => {
     expect(normalizeCuisine(["sushi", "ramen"])).toEqual(["japanese"]);
     expect(normalizeCuisine(["hamburgers", "Coffee & Tea"])).toEqual(["burger", "coffee"]);
   });
+  it("uses word boundaries for ambiguous keywords", () => {
+    expect(normalizeCuisine(["meal_delivery"])).toEqual(["other"]);
+    expect(normalizeCuisine(["Delivery Service"])).toEqual(["other"]);
+    expect(normalizeCuisine(["Deli"])).toEqual(["deli"]);
+    expect(normalizeCuisine(["delicatessen"])).toEqual(["deli"]);
+    expect(normalizeCuisine(["Swing Dance", "wingman"])).toEqual(["other"]);
+    expect(normalizeCuisine(["Chicken Wings"])).toEqual(["wings"]);
+    expect(normalizeCuisine(["Cafeteria"])).toEqual(["other"]);
+    expect(normalizeCuisine(["Latin American", "South American"])).toEqual(["other"]);
+    expect(normalizeCuisine(["American (Traditional)"])).toEqual(["american"]);
+  });
+  it("maps extra aliases", () => {
+    expect(normalizeCuisine(["cafe"])).toEqual(["coffee"]);
+    expect(normalizeCuisine(["bakery"])).toEqual(["dessert"]);
+    expect(normalizeCuisine(["ice cream"])).toEqual(["dessert"]);
+    expect(normalizeCuisine(["vegan"])).toEqual(["vegetarian"]);
+    expect(normalizeCuisine(["greek"])).toEqual(["mediterranean"]);
+    expect(normalizeCuisine(["taco"])).toEqual(["mexican"]);
+    expect(normalizeCuisine(["steak"])).toEqual(["steakhouse"]);
+    expect(normalizeCuisine(["sandwich"])).toEqual(["deli"]);
+    expect(normalizeCuisine(["dim sum"])).toEqual(["chinese"]);
+  });
   it("falls back to other", () => {
     expect(normalizeCuisine(["Bowling Alley"])).toEqual(["other"]);
     expect(normalizeCuisine([])).toEqual(["other"]);
