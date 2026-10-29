@@ -17,7 +17,7 @@ import {
   ProviderSchemaError,
   ProviderTimeoutError,
 } from "./errors";
-import { detailsResponseSchema, searchResponseSchema } from "./schema";
+import { detailsResponseSchema, lookupResponseSchema, searchResponseSchema } from "./schema";
 import type { GoogleOptions, MatchCandidate, MatchProvider, RatingProvider } from "./types";
 
 export const GOOGLE_BASE_URL = "https://places.googleapis.com/v1";
@@ -25,6 +25,8 @@ export const SEARCH_FIELD_MASK =
   "places.id,places.displayName,places.formattedAddress,places.location,places.primaryType,places.types,places.businessStatus";
 export const DETAILS_FIELD_MASK =
   "id,rating,userRatingCount,priceLevel,primaryType,types,googleMapsUri,businessStatus";
+/** Match-only mask for `lookup`: no rating fields, so it bills at the cheap (ID/location) tier. */
+export const LOOKUP_FIELD_MASK = "id,displayName,formattedAddress,location,types,primaryType,businessStatus";
 const LOCATION_BIAS_RADIUS_M = 500;
 const MAX_RESULTS = 5;
 const QUOTA_RE = /quota|rate[_ ]?limit|resource_exhausted/i;
@@ -152,6 +154,23 @@ export function createGoogle(opts: GoogleOptions): RatingProvider & MatchProvide
     }));
   }
 
+  async function lookup(placeId: string, signal?: AbortSignal): Promise<MatchCandidate | null> {
+    const raw = await request(`/places/${encodeURIComponent(placeId)}`, { method: "GET", fieldMask: LOOKUP_FIELD_MASK }, signal);
+    if (raw.status === 404) return null;
+    assertOk(raw);
+    const d = parse(lookupResponseSchema, raw.text);
+    return {
+      id: d.id ?? placeId,
+      name: d.displayName.text,
+      address: d.formattedAddress ?? "",
+      lat: d.location.latitude,
+      lng: d.location.longitude,
+      types: d.types ?? [],
+      primaryType: d.primaryType ?? null,
+      businessStatus: d.businessStatus ?? null,
+    };
+  }
+
   async function fetchOne(id: string, signal?: AbortSignal): Promise<RatingInfo> {
     const raw = await request(`/places/${encodeURIComponent(id)}`, { method: "GET", fieldMask: DETAILS_FIELD_MASK }, signal);
     if (raw.status === 404) return { ...UNAVAILABLE };
@@ -189,5 +208,5 @@ export function createGoogle(opts: GoogleOptions): RatingProvider & MatchProvide
     return out;
   }
 
-  return { search, fetchMany };
+  return { search, lookup, fetchMany };
 }

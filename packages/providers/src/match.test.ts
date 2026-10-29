@@ -1,0 +1,141 @@
+import { describe, expect, it } from "vitest";
+import { MATCH_THRESHOLD, matchScore, type MatchInput } from "./match";
+import labeled from "../test/fixtures/match-labeled.json";
+
+interface Pair {
+  category: string;
+  match: boolean;
+  a: MatchInput;
+  b: MatchInput;
+}
+const pairs = labeled as Pair[];
+
+describe("labeled set", () => {
+  it("has at least 40 pairs of both labels", () => {
+    expect(pairs.length).toBeGreaterThanOrEqual(40);
+    expect(pairs.filter((p) => p.match).length).toBeGreaterThanOrEqual(15);
+    expect(pairs.filter((p) => !p.match).length).toBeGreaterThanOrEqual(15);
+  });
+
+  it("meets precision >= 0.98 and recall >= 0.80 at MATCH_THRESHOLD", () => {
+    let tp = 0;
+    let fp = 0;
+    let fn = 0;
+    const misses: string[] = [];
+    for (const p of pairs) {
+      const predicted = matchScore(p.a, p.b) >= MATCH_THRESHOLD;
+      if (predicted && p.match) tp++;
+      else if (predicted && !p.match) {
+        fp++;
+        misses.push(`FP ${p.category}: ${p.a.name} | ${p.b.name} = ${matchScore(p.a, p.b)}`);
+      } else if (!predicted && p.match) {
+        fn++;
+        misses.push(`FN ${p.category}: ${p.a.name} | ${p.b.name} = ${matchScore(p.a, p.b)}`);
+      }
+    }
+    const precision = tp / (tp + fp);
+    const recall = tp / (tp + fn);
+    expect(precision, misses.join("\n")).toBeGreaterThanOrEqual(0.98);
+    expect(recall, misses.join("\n")).toBeGreaterThanOrEqual(0.8);
+  });
+
+  it("is symmetric on every labeled pair", () => {
+    for (const p of pairs) expect(matchScore(p.a, p.b)).toBeCloseTo(matchScore(p.b, p.a), 12);
+  });
+
+  it("never matches a chain pair 5 miles apart", () => {
+    const far = pairs.filter((p) => p.category === "chain-5mi");
+    expect(far.length).toBeGreaterThan(0);
+    for (const p of far) expect(matchScore(p.a, p.b)).toBeLessThan(0.5);
+  });
+});
+
+describe("named inequalities", () => {
+  const dph = { name: "TACO MAC LLC", address: "1006 N HIGHLAND AVE NE, ATLANTA, GA" };
+
+  it("same name + same street number + same street >= 0.95", () => {
+    const g = { name: "Taco Mac", address: "1006 N Highland Ave NE, Atlanta, GA 30306, USA" };
+    expect(matchScore(dph, g)).toBeGreaterThanOrEqual(0.95);
+  });
+
+  it("same chain name, different street number < 0.6", () => {
+    const g = { name: "Taco Mac", address: "1008 N Highland Ave NE, Atlanta, GA 30306, USA" };
+    expect(matchScore(dph, g)).toBeLessThan(0.6);
+  });
+
+  it("same chain name, different street < 0.6", () => {
+    const g = { name: "Taco Mac", address: "1006 Piedmont Rd NE, Atlanta, GA 30306, USA" };
+    expect(matchScore(dph, g)).toBeLessThan(0.6);
+  });
+
+  it("high name similarity but missing address < threshold", () => {
+    expect(matchScore(dph, { name: "Taco Mac", address: "" })).toBeLessThan(MATCH_THRESHOLD);
+    expect(matchScore({ name: "Taco Mac", address: "" }, dph)).toBeLessThan(MATCH_THRESHOLD);
+  });
+
+  it("high name similarity but foreign address < threshold", () => {
+    expect(matchScore(dph, { name: "Taco Mac", address: "Atlanta, GA 30306, USA" })).toBeLessThan(MATCH_THRESHOLD);
+    expect(matchScore(dph, { name: "Taco Mac", address: "55 Park Ave, Dunwoody, GA" })).toBeLessThan(MATCH_THRESHOLD);
+  });
+
+  it("same address, unrelated name < threshold (different business in the building)", () => {
+    expect(matchScore(dph, { name: "Highland Yoga", address: "1006 N Highland Ave NE" })).toBeLessThan(MATCH_THRESHOLD);
+  });
+
+  it("normalizes street types, directionals, units, '&'/'and', 'The'", () => {
+    const a = { name: "THE SMITH & SONS GRILL", address: "77 NORTH MAIN STREET SUITE 4, CANTON, GA" };
+    const b = { name: "Smith and Sons", address: "77 N Main St #4, Canton, GA 30114, USA" };
+    expect(matchScore(a, b)).toBeGreaterThanOrEqual(0.95);
+  });
+
+  it("coordinates within ~300 m do not penalize; far apart coordinates do", () => {
+    const a = { name: "Taco Mac", address: "1006 N Highland Ave NE", lat: 33.7806, lng: -84.3526 };
+    const near = { ...a, lat: 33.7808, lng: -84.3528 };
+    const far = { ...a, lat: 33.8506, lng: -84.4526 };
+    expect(matchScore(a, near)).toBeGreaterThanOrEqual(0.95);
+    expect(matchScore(a, far)).toBeLessThan(0.5);
+  });
+
+  it("ignores coordinates unless both sides have them", () => {
+    const withCoords = { name: "Taco Mac", address: "1006 N Highland Ave NE", lat: 33.78, lng: -84.35 };
+    const without = { name: "Taco Mac", address: "1006 N Highland Ave NE" };
+    expect(matchScore(withCoords, without)).toBe(matchScore(without, without));
+  });
+
+  it("identical inputs score 1; empty inputs score 0", () => {
+    expect(matchScore(dph, dph)).toBe(1);
+    expect(matchScore({ name: "", address: "" }, { name: "", address: "" })).toBe(0);
+  });
+});
+
+describe("property", () => {
+  // Small seeded PRNG so failures reproduce.
+  function rng(seed: number) {
+    let s = seed >>> 0;
+    return () => {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 2 ** 32;
+    };
+  }
+  const words = ["the", "&", "and", "grill", "LLC", "Taco", "Mac", "st.", "#4", "N", "Main", "STE", "12", "é", "'", "-", "", "Cafe", "123", "Hwy"];
+  function text(r: () => number): string {
+    return Array.from({ length: Math.floor(r() * 7) }, () => words[Math.floor(r() * words.length)]).join(" ");
+  }
+  function input(r: () => number): MatchInput {
+    const base = { name: text(r), address: text(r) };
+    return r() < 0.5 ? base : { ...base, lat: 33 + r(), lng: -85 + r() };
+  }
+
+  it("is symmetric and within [0,1] for arbitrary inputs", () => {
+    const r = rng(42);
+    for (let i = 0; i < 2000; i++) {
+      const a = input(r);
+      const b = input(r);
+      const s = matchScore(a, b);
+      expect(Number.isFinite(s)).toBe(true);
+      expect(s).toBeGreaterThanOrEqual(0);
+      expect(s).toBeLessThanOrEqual(1);
+      expect(s).toBeCloseTo(matchScore(b, a), 12);
+    }
+  });
+});

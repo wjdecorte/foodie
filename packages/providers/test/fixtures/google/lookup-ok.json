@@ -1,0 +1,9 @@
+{
+  "id": "ChIJN1t_tDeuEmsRUsoyG83frY4",
+  "types": ["italian_restaurant", "restaurant", "food", "point_of_interest", "establishment"],
+  "primaryType": "italian_restaurant",
+  "formattedAddress": "123 Canton St, Roswell, GA 30075, USA",
+  "location": { "latitude": 34.0232, "longitude": -84.3616 },
+  "businessStatus": "OPERATIONAL",
+  "displayName": { "text": "Luigi's Trattoria", "languageCode": "en" }
+}

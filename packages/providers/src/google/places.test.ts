@@ -17,6 +17,9 @@ import detailsChanged from "../../test/fixtures/google/details-changed.json";
 import quota403 from "../../test/fixtures/google/error-quota-403.json";
 import forbidden403 from "../../test/fixtures/google/error-forbidden-403.json";
 import notFound from "../../test/fixtures/google/error-404.json";
+import lookupOk from "../../test/fixtures/google/lookup-ok.json";
+import lookupSparse from "../../test/fixtures/google/lookup-sparse.json";
+import lookupChanged from "../../test/fixtures/google/lookup-changed.json";
 
 const KEY = "AIzaSy-TEST-KEY-do-not-leak";
 const BASE = "https://places.test/v1";
@@ -266,5 +269,94 @@ describe("fetchMany", () => {
   it("CLOSED_PERMANENTLY still returns ok (no special flag)", async () => {
     const { g } = harness(() => json({ ...detailsOk, businessStatus: "CLOSED_PERMANENTLY" }));
     expect((await g.fetchMany(["p"])).get("p")!.status).toBe("ok");
+  });
+});
+
+describe("lookup", () => {
+  it("maps Place Details to a MatchCandidate with the lookup field mask", async () => {
+    const { g, calls } = harness(() => json(lookupOk));
+    const out = await g.lookup("ChIJN1t_tDeuEmsRUsoyG83frY4");
+    expect(out).toEqual({
+      id: "ChIJN1t_tDeuEmsRUsoyG83frY4",
+      name: "Luigi's Trattoria",
+      address: "123 Canton St, Roswell, GA 30075, USA",
+      lat: 34.0232,
+      lng: -84.3616,
+      types: ["italian_restaurant", "restaurant", "food", "point_of_interest", "establishment"],
+      primaryType: "italian_restaurant",
+      businessStatus: "OPERATIONAL",
+    });
+    const c = calls[0]!;
+    expect(c.url).toBe(`${BASE}/places/ChIJN1t_tDeuEmsRUsoyG83frY4`);
+    expect(c.init.method).toBe("GET");
+    expect(hdr(c, "X-Goog-FieldMask")).toBe("id,displayName,formattedAddress,location,types,primaryType,businessStatus");
+    expect(hdr(c, "X-Goog-Api-Key")).toBe(KEY);
+    expect(c.url).not.toContain(KEY);
+  });
+
+  it("tolerates missing optional fields", async () => {
+    const { g } = harness(() => json(lookupSparse));
+    expect(await g.lookup("p")).toEqual({
+      id: "ChIJ_sparse_000000000",
+      name: "Corner Spot",
+      address: "",
+      lat: 34.1,
+      lng: -84.2,
+      types: [],
+      primaryType: null,
+      businessStatus: null,
+    });
+  });
+
+  it("falls back to the requested id when the response omits it", async () => {
+    const { g } = harness(() => json({ displayName: { text: "X" }, location: { latitude: 1, longitude: 2 } }));
+    expect((await g.lookup("asked-id"))!.id).toBe("asked-id");
+  });
+
+  it("404 -> null", async () => {
+    const { g } = harness(() => json(notFound, 404));
+    expect(await g.lookup("gone")).toBeNull();
+  });
+
+  it("encodes the id in the path", async () => {
+    const { g, calls } = harness(() => json(lookupOk));
+    await g.lookup("a/b c");
+    expect(calls[0]!.url).toBe(`${BASE}/places/a%2Fb%20c`);
+  });
+
+  it("schema change -> ProviderSchemaError without the key", async () => {
+    const { g } = harness(() => json(lookupChanged));
+    const e = await g.lookup("p").catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(ProviderSchemaError);
+    expect((e as Error).message + (e as ProviderSchemaError).issues).not.toContain(KEY);
+  });
+
+  it("429 and quota 403 -> ProviderQuotaError", async () => {
+    await expect(harness(() => json({}, 429)).g.lookup("p")).rejects.toBeInstanceOf(ProviderQuotaError);
+    await expect(harness(() => json(quota403, 403)).g.lookup("p")).rejects.toBeInstanceOf(ProviderQuotaError);
+  });
+
+  it("other HTTP errors -> ProviderRequestError with status", async () => {
+    await expect(harness(() => json(forbidden403, 403)).g.lookup("p")).rejects.toMatchObject({ status: 403 });
+    await expect(harness(() => json({}, 500)).g.lookup("p")).rejects.toBeInstanceOf(ProviderRequestError);
+  });
+
+  it("network failure does not leak the key", async () => {
+    const { g } = harness(() => {
+      throw new Error(`boom ?key=${KEY}`);
+    });
+    const e = await g.lookup("p").catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(ProviderRequestError);
+    expect((e as Error).message).not.toContain(KEY);
+  });
+
+  it("timeout and caller abort -> ProviderTimeoutError", async () => {
+    const t = harness(() => new Promise<Res>(() => {}), { timeoutMs: 20 });
+    await expect(t.g.lookup("p")).rejects.toBeInstanceOf(ProviderTimeoutError);
+    const ctrl = new AbortController();
+    ctrl.abort();
+    const { g, calls } = harness(() => json(lookupOk));
+    await expect(g.lookup("p", ctrl.signal as never)).rejects.toBeInstanceOf(ProviderTimeoutError);
+    expect(calls).toHaveLength(0);
   });
 });

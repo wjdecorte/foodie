@@ -17,6 +17,8 @@ export interface MatchCandidate {
 
 export interface MatchProvider {
   search(q: { name: string; address: string; lat?: number; lng?: number }): Promise<MatchCandidate[]>;
+  /** Place Details by id (match field mask only); null when the place no longer exists (404). */
+  lookup(placeId: string, signal?: AbortSignal): Promise<MatchCandidate | null>;
 }
 
 export interface GoogleOptions {

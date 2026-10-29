@@ -1,0 +1,718 @@
+[
+ {
+  "category": "abbrev",
+  "match": true,
+  "a": {
+   "name": "CAMP TIMBER RIDGE - FOOD",
+   "address": "5540 N ALLEN RD NW, MABLETON, GA"
+  },
+  "b": {
+   "name": "Camp Timber Ridge",
+   "address": "5540 N Allen Rd NW, Mableton, GA 30126, USA"
+  }
+ },
+ {
+  "category": "abbrev",
+  "match": true,
+  "a": {
+   "name": "LUIGIS TRATTORIA",
+   "address": "123 CANTON ST, ROSWELL, GA"
+  },
+  "b": {
+   "name": "Luigi's Trattoria",
+   "address": "123 Canton St, Roswell, GA 30075, USA"
+  }
+ },
+ {
+  "category": "suite",
+  "match": true,
+  "a": {
+   "name": "WNB FACTORY",
+   "address": "3505 BAKER RD NW STE 206, ACWORTH, GA"
+  },
+  "b": {
+   "name": "WNB Factory",
+   "address": "3505 Baker Rd NW Suite 206, Acworth, GA 30101, USA"
+  }
+ },
+ {
+  "category": "suite",
+  "match": true,
+  "a": {
+   "name": "PEACHTREE DELI",
+   "address": "4400 ROSWELL RD NE UNIT 12, MARIETTA, GA"
+  },
+  "b": {
+   "name": "Peachtree Deli",
+   "address": "4400 Roswell Rd NE, Marietta, GA 30062, USA"
+  }
+ },
+ {
+  "category": "suite",
+  "match": true,
+  "a": {
+   "name": "SUSHI HANA",
+   "address": "1000 JOHNSON FERRY RD #B4, MARIETTA, GA"
+  },
+  "b": {
+   "name": "Sushi Hana",
+   "address": "1000 Johnson Ferry Rd Ste B4, Marietta, GA 30068, USA"
+  }
+ },
+ {
+  "category": "ampersand",
+  "match": true,
+  "a": {
+   "name": "SMITH & SON BBQ",
+   "address": "77 MAIN STREET, CANTON, GA"
+  },
+  "b": {
+   "name": "Smith and Son BBQ",
+   "address": "77 Main St, Canton, GA 30114, USA"
+  }
+ },
+ {
+  "category": "ampersand",
+  "match": true,
+  "a": {
+   "name": "BIG DOG GRILL AND BAR",
+   "address": "210 HIGHWAY 92, WOODSTOCK, GA"
+  },
+  "b": {
+   "name": "Big Dog Grill & Bar",
+   "address": "210 GA-92, Woodstock, GA 30188, USA"
+  }
+ },
+ {
+  "category": "the",
+  "match": true,
+  "a": {
+   "name": "THE GRIND HOUSE",
+   "address": "18 CHURCH ST, MARIETTA, GA"
+  },
+  "b": {
+   "name": "Grind House",
+   "address": "18 Church St, Marietta, GA 30060, USA"
+  }
+ },
+ {
+  "category": "the",
+  "match": true,
+  "a": {
+   "name": "MEXICAN KITCHEN",
+   "address": "340 N MAIN ST, ALPHARETTA, GA"
+  },
+  "b": {
+   "name": "The Mexican Kitchen",
+   "address": "340 N Main St, Alpharetta, GA 30009, USA"
+  }
+ },
+ {
+  "category": "llc",
+  "match": true,
+  "a": {
+   "name": "TACO MAC LLC",
+   "address": "1006 N HIGHLAND AVE NE, ATLANTA, GA"
+  },
+  "b": {
+   "name": "Taco Mac",
+   "address": "1006 N Highland Ave NE, Atlanta, GA 30306, USA"
+  }
+ },
+ {
+  "category": "llc",
+  "match": true,
+  "a": {
+   "name": "PHO 79 INC",
+   "address": "3300 BUFORD HWY NE, ATLANTA, GA"
+  },
+  "b": {
+   "name": "Pho 79",
+   "address": "3300 Buford Hwy NE, Atlanta, GA 30329, USA"
+  }
+ },
+ {
+  "category": "case",
+  "match": true,
+  "a": {
+   "name": "MCDONALDS #1234",
+   "address": "9400 ROSWELL RD, SANDY SPRINGS, GA"
+  },
+  "b": {
+   "name": "McDonald's",
+   "address": "9400 Roswell Rd, Sandy Springs, GA 30350, USA"
+  }
+ },
+ {
+  "category": "case",
+  "match": true,
+  "a": {
+   "name": "CHICK-FIL-A #01234",
+   "address": "2200 PLEASANT HILL RD, DULUTH, GA"
+  },
+  "b": {
+   "name": "Chick-fil-A",
+   "address": "2200 Pleasant Hill Rd, Duluth, GA 30096, USA"
+  }
+ },
+ {
+  "category": "case",
+  "match": true,
+  "a": {
+   "name": "WAFFLE HOUSE #1881",
+   "address": "601 CANTON HWY, CUMMING, GA"
+  },
+  "b": {
+   "name": "Waffle House",
+   "address": "601 Canton Hwy, Cumming, GA 30040, USA"
+  }
+ },
+ {
+  "category": "case",
+  "match": true,
+  "a": {
+   "name": "STARBUCKS COFFEE #5310",
+   "address": "1 GLENLAKE PKWY, ATLANTA, GA"
+  },
+  "b": {
+   "name": "Starbucks",
+   "address": "1 Glenlake Pkwy, Atlanta, GA 30328, USA"
+  }
+ },
+ {
+  "category": "suffix",
+  "match": true,
+  "a": {
+   "name": "BELLA NAPOLI RESTAURANT",
+   "address": "55 PARK AVE, DUNWOODY, GA"
+  },
+  "b": {
+   "name": "Bella Napoli",
+   "address": "55 Park Ave, Dunwoody, GA 30338, USA"
+  }
+ },
+ {
+  "category": "suffix",
+  "match": true,
+  "a": {
+   "name": "GOLDEN DRAGON CHINESE RESTAURANT",
+   "address": "812 SHALLOWFORD ROAD, MARIETTA, GA"
+  },
+  "b": {
+   "name": "Golden Dragon Chinese",
+   "address": "812 Shallowford Rd, Marietta, GA 30066, USA"
+  }
+ },
+ {
+  "category": "suffix",
+  "match": true,
+  "a": {
+   "name": "BLUE MOON CAFE",
+   "address": "14 SQUARE DR, ROSWELL, GA"
+  },
+  "b": {
+   "name": "Blue Moon Cafe & Grill",
+   "address": "14 Square Dr, Roswell, GA 30075, USA"
+  }
+ },
+ {
+  "category": "direction",
+  "match": true,
+  "a": {
+   "name": "JOES CRAB SHACK",
+   "address": "1 NORTH PARKWAY, KENNESAW, GA"
+  },
+  "b": {
+   "name": "Joe's Crab Shack",
+   "address": "1 N Pkwy, Kennesaw, GA 30144, USA"
+  }
+ },
+ {
+  "category": "direction",
+  "match": true,
+  "a": {
+   "name": "LA PARRILLA",
+   "address": "6500 SOUTH BLVD, ROSWELL, GA"
+  },
+  "b": {
+   "name": "La Parrilla",
+   "address": "6500 S Blvd, Roswell, GA 30075, USA"
+  }
+ },
+ {
+  "category": "direction",
+  "match": true,
+  "a": {
+   "name": "SPICE ROUTE",
+   "address": "3030 HOLCOMB BRIDGE ROAD NORTHEAST, ALPHARETTA, GA"
+  },
+  "b": {
+   "name": "Spice Route",
+   "address": "3030 Holcomb Bridge Rd NE, Alpharetta, GA 30022, USA"
+  }
+ },
+ {
+  "category": "punct",
+  "match": true,
+  "a": {
+   "name": "P.F. CHANG'S CHINA BISTRO",
+   "address": "3333 BUCKHEAD LOOP NE, ATLANTA, GA"
+  },
+  "b": {
+   "name": "P.F. Chang's",
+   "address": "3333 Buckhead Loop NE, Atlanta, GA 30326, USA"
+  }
+ },
+ {
+  "category": "punct",
+  "match": true,
+  "a": {
+   "name": "JERSEY MIKE'S SUBS",
+   "address": "2901 CHEROKEE ST, KENNESAW, GA"
+  },
+  "b": {
+   "name": "Jersey Mike's Subs",
+   "address": "2901 Cherokee St NW, Kennesaw, GA 30144, USA"
+  }
+ },
+ {
+  "category": "coords",
+  "match": true,
+  "a": {
+   "name": "DUNKIN DONUTS",
+   "address": "470 ATLANTA RD, ROSWELL, GA",
+   "lat": 34.0231,
+   "lng": -84.3611
+  },
+  "b": {
+   "name": "Dunkin'",
+   "address": "470 Atlanta Rd, Roswell, GA 30075, USA",
+   "lat": 34.0233,
+   "lng": -84.3615
+  }
+ },
+ {
+  "category": "coords",
+  "match": true,
+  "a": {
+   "name": "OLD SOUTH DINER",
+   "address": "42 MILL ST, CANTON, GA",
+   "lat": 34.2369,
+   "lng": -84.4908
+  },
+  "b": {
+   "name": "Old South Diner",
+   "address": "42 Mill St, Canton, GA 30114, USA",
+   "lat": 34.2372,
+   "lng": -84.4905
+  }
+ },
+ {
+  "category": "typo",
+  "match": true,
+  "a": {
+   "name": "CHEROKEE TAVERN",
+   "address": "19 ELM STREET, WOODSTOCK, GA"
+  },
+  "b": {
+   "name": "Cherokee Tavern",
+   "address": "19 Elm St, Woodstock, GA 30188, USA"
+  }
+ },
+ {
+  "category": "typo",
+  "match": true,
+  "a": {
+   "name": "HOUSTONS RESTAURANT",
+   "address": "3539 NORTHSIDE PKWY NW, ATLANTA, GA"
+  },
+  "b": {
+   "name": "Houston's",
+   "address": "3539 Northside Pkwy NW, Atlanta, GA 30327, USA"
+  }
+ },
+ {
+  "category": "typo",
+  "match": true,
+  "a": {
+   "name": "PIZZERIA MARGHERITA",
+   "address": "8 WEST CRESCENT DR, CUMMING, GA"
+  },
+  "b": {
+   "name": "Pizzeria Margherita",
+   "address": "8 W Crescent Dr, Cumming, GA 30041, USA"
+  }
+ },
+ {
+  "category": "range",
+  "match": true,
+  "a": {
+   "name": "SWEET MAGNOLIA BAKERY",
+   "address": "100-102 HIGHLAND AVE, DECATUR, GA"
+  },
+  "b": {
+   "name": "Sweet Magnolia Bakery",
+   "address": "100 Highland Ave, Decatur, GA 30030, USA"
+  }
+ },
+ {
+  "category": "hyphen",
+  "match": true,
+  "a": {
+   "name": "MR. WANG'S WOK",
+   "address": "900 BIG SHANTY ROAD, KENNESAW, GA"
+  },
+  "b": {
+   "name": "Mr Wang's Wok",
+   "address": "900 Big Shanty Rd NW, Kennesaw, GA 30144, USA"
+  }
+ },
+ {
+  "category": "chain-diff-street",
+  "match": false,
+  "a": {
+   "name": "CHICK-FIL-A #01234",
+   "address": "2200 PLEASANT HILL RD, DULUTH, GA"
+  },
+  "b": {
+   "name": "Chick-fil-A",
+   "address": "3400 SATELLITE BLVD, DULUTH, GA 30096, USA"
+  }
+ },
+ {
+  "category": "chain-diff-number",
+  "match": false,
+  "a": {
+   "name": "MCDONALDS #1234",
+   "address": "9400 ROSWELL RD, SANDY SPRINGS, GA"
+  },
+  "b": {
+   "name": "McDonald's",
+   "address": "9800 Roswell Rd, Sandy Springs, GA 30350, USA"
+  }
+ },
+ {
+  "category": "chain-diff-number",
+  "match": false,
+  "a": {
+   "name": "WAFFLE HOUSE #1881",
+   "address": "601 CANTON HWY, CUMMING, GA"
+  },
+  "b": {
+   "name": "Waffle House",
+   "address": "1480 Canton Hwy, Cumming, GA 30040, USA"
+  }
+ },
+ {
+  "category": "chain-5mi",
+  "match": false,
+  "a": {
+   "name": "STARBUCKS COFFEE #5310",
+   "address": "1 GLENLAKE PKWY, ATLANTA, GA",
+   "lat": 33.91,
+   "lng": -84.35
+  },
+  "b": {
+   "name": "Starbucks",
+   "address": "1 Glenlake Pkwy, Marietta, GA 30060, USA",
+   "lat": 33.98,
+   "lng": -84.43
+  }
+ },
+ {
+  "category": "chain-5mi",
+  "match": false,
+  "a": {
+   "name": "TACO BELL",
+   "address": "101 MAIN ST, CANTON, GA",
+   "lat": 34.2369,
+   "lng": -84.4908
+  },
+  "b": {
+   "name": "Taco Bell",
+   "address": "101 Main St, Woodstock, GA 30188, USA",
+   "lat": 34.1015,
+   "lng": -84.5194
+  }
+ },
+ {
+  "category": "chain-diff-street",
+  "match": false,
+  "a": {
+   "name": "SUBWAY",
+   "address": "12 ELM ST, ROSWELL, GA"
+  },
+  "b": {
+   "name": "Subway",
+   "address": "12 Oak St, Roswell, GA 30075, USA"
+  }
+ },
+ {
+  "category": "chain-diff-street",
+  "match": false,
+  "a": {
+   "name": "DUNKIN DONUTS",
+   "address": "470 ATLANTA RD, ROSWELL, GA"
+  },
+  "b": {
+   "name": "Dunkin'",
+   "address": "470 Roswell Rd, Marietta, GA 30060, USA"
+  }
+ },
+ {
+  "category": "chain-diff-number",
+  "match": false,
+  "a": {
+   "name": "PIZZA HUT",
+   "address": "2020 BUFORD HWY, DULUTH, GA"
+  },
+  "b": {
+   "name": "Pizza Hut",
+   "address": "2520 Buford Hwy, Duluth, GA 30096, USA"
+  }
+ },
+ {
+  "category": "chain-diff-number",
+  "match": false,
+  "a": {
+   "name": "CHIPOTLE MEXICAN GRILL",
+   "address": "4155 ROSWELL RD NE, MARIETTA, GA"
+  },
+  "b": {
+   "name": "Chipotle Mexican Grill",
+   "address": "4000 Roswell Rd NE, Marietta, GA 30062, USA"
+  }
+ },
+ {
+  "category": "renamed",
+  "match": false,
+  "a": {
+   "name": "TOKYO SUSHI",
+   "address": "77 CHURCH ST, MARIETTA, GA"
+  },
+  "b": {
+   "name": "Seoul Kitchen",
+   "address": "77 Church St, Marietta, GA 30060, USA"
+  }
+ },
+ {
+  "category": "renamed",
+  "match": false,
+  "a": {
+   "name": "OLD TOWN PIZZA",
+   "address": "501 SQUARE DR, ROSWELL, GA"
+  },
+  "b": {
+   "name": "Midnight Taqueria",
+   "address": "501 Square Dr, Roswell, GA 30075, USA"
+  }
+ },
+ {
+  "category": "renamed",
+  "match": false,
+  "a": {
+   "name": "JIMS DINER",
+   "address": "31 DEPOT ST, CANTON, GA"
+  },
+  "b": {
+   "name": "Tims Diner",
+   "address": "31 Depot St, Canton, GA 30114, USA"
+  }
+ },
+ {
+  "category": "moved",
+  "match": false,
+  "a": {
+   "name": "LUIGIS TRATTORIA",
+   "address": "123 CANTON ST, ROSWELL, GA"
+  },
+  "b": {
+   "name": "Luigi's Trattoria",
+   "address": "900 Alpharetta Hwy, Roswell, GA 30076, USA"
+  }
+ },
+ {
+  "category": "moved",
+  "match": false,
+  "a": {
+   "name": "SWEET MAGNOLIA BAKERY",
+   "address": "100 HIGHLAND AVE, DECATUR, GA"
+  },
+  "b": {
+   "name": "Sweet Magnolia Bakery",
+   "address": "4500 Memorial Dr, Decatur, GA 30032, USA"
+  }
+ },
+ {
+  "category": "moved",
+  "match": false,
+  "a": {
+   "name": "GOLDEN DRAGON CHINESE RESTAURANT",
+   "address": "812 SHALLOWFORD ROAD, MARIETTA, GA"
+  },
+  "b": {
+   "name": "Golden Dragon Chinese Restaurant",
+   "address": "12 Johnson Ferry Rd, Marietta, GA 30068, USA"
+  }
+ },
+ {
+  "category": "same-building",
+  "match": false,
+  "a": {
+   "name": "SUSHI HANA",
+   "address": "1000 JOHNSON FERRY RD STE B4, MARIETTA, GA"
+  },
+  "b": {
+   "name": "Johnson Ferry Dental",
+   "address": "1000 Johnson Ferry Rd, Marietta, GA 30068, USA"
+  }
+ },
+ {
+  "category": "same-building",
+  "match": false,
+  "a": {
+   "name": "BELLA NAPOLI",
+   "address": "55 PARK AVE, DUNWOODY, GA"
+  },
+  "b": {
+   "name": "Park Avenue Hair Studio",
+   "address": "55 Park Ave, Dunwoody, GA 30338, USA"
+  }
+ },
+ {
+  "category": "same-building",
+  "match": false,
+  "a": {
+   "name": "TACO MAC",
+   "address": "1006 N HIGHLAND AVE NE, ATLANTA, GA"
+  },
+  "b": {
+   "name": "Highland Yoga",
+   "address": "1006 N Highland Ave NE, Atlanta, GA 30306, USA"
+  }
+ },
+ {
+  "category": "same-building",
+  "match": false,
+  "a": {
+   "name": "PHO 79",
+   "address": "3300 BUFORD HWY NE, ATLANTA, GA"
+  },
+  "b": {
+   "name": "Buford Highway Farmers Market",
+   "address": "3300 Buford Hwy NE, Atlanta, GA 30329, USA"
+  }
+ },
+ {
+  "category": "same-name-other-town",
+  "match": false,
+  "a": {
+   "name": "BLUE MOON CAFE",
+   "address": "14 SQUARE DR, ROSWELL, GA",
+   "lat": 34.0232,
+   "lng": -84.3616
+  },
+  "b": {
+   "name": "Blue Moon Cafe",
+   "address": "14 Square Dr, Blue Ridge, GA 30513, USA",
+   "lat": 34.8648,
+   "lng": -84.3241
+  }
+ },
+ {
+  "category": "missing-address",
+  "match": false,
+  "a": {
+   "name": "LUIGIS TRATTORIA",
+   "address": "123 CANTON ST, ROSWELL, GA"
+  },
+  "b": {
+   "name": "Luigi's Trattoria",
+   "address": ""
+  }
+ },
+ {
+  "category": "missing-address",
+  "match": false,
+  "a": {
+   "name": "",
+   "address": "123 CANTON ST, ROSWELL, GA"
+  },
+  "b": {
+   "name": "Luigi's Trattoria",
+   "address": "123 Canton St, Roswell, GA"
+  }
+ },
+ {
+  "category": "foreign-address",
+  "match": false,
+  "a": {
+   "name": "BIG DOG GRILL AND BAR",
+   "address": "210 HIGHWAY 92, WOODSTOCK, GA"
+  },
+  "b": {
+   "name": "Big Dog Grill & Bar",
+   "address": "Atlanta, GA, USA"
+  }
+ },
+ {
+  "category": "diff-business",
+  "match": false,
+  "a": {
+   "name": "PIZZA HUT",
+   "address": "2020 BUFORD HWY, DULUTH, GA"
+  },
+  "b": {
+   "name": "Pizza Palace",
+   "address": "1 Elm St, Duluth, GA 30096, USA"
+  }
+ },
+ {
+  "category": "diff-business",
+  "match": false,
+  "a": {
+   "name": "TACO MAC",
+   "address": "1006 N HIGHLAND AVE NE, ATLANTA, GA"
+  },
+  "b": {
+   "name": "Taco Bell",
+   "address": "2000 Peachtree Rd, Atlanta, GA 30309, USA"
+  }
+ },
+ {
+  "category": "diff-business",
+  "match": false,
+  "a": {
+   "name": "MEXICAN KITCHEN",
+   "address": "340 N MAIN ST, ALPHARETTA, GA"
+  },
+  "b": {
+   "name": "Italian Kitchen",
+   "address": "340 N Main St, Alpharetta, GA 30009, USA"
+  }
+ },
+ {
+  "category": "similar-street",
+  "match": false,
+  "a": {
+   "name": "LA PARRILLA",
+   "address": "6500 SOUTH BLVD, ROSWELL, GA"
+  },
+  "b": {
+   "name": "La Parrilla",
+   "address": "6500 North Rd, Roswell, GA 30075, USA"
+  }
+ },
+ {
+  "category": "similar-name",
+  "match": false,
+  "a": {
+   "name": "CHEROKEE TAVERN",
+   "address": "19 ELM STREET, WOODSTOCK, GA"
+  },
+  "b": {
+   "name": "Cherokee Dental",
+   "address": "19 Elm St, Woodstock, GA 30188, USA"
+  }
+ }
+]
