@@ -10,6 +10,8 @@ export interface DphRecord {
   county: string;
   /** Portal permit type, e.g. "Food Service". */
   type: string;
+  /** ISO YYYY-MM-DD of the portal's "Last Inspection Date"; null if absent or unparseable. */
+  lastInspectedOn: string | null;
 }
 
 export interface DphSource {

@@ -47,6 +47,9 @@ beforeAll(async () => {
   });
   await seed({ dphId: "atlanta", city: "Atlanta", county: "Fulton", area: null, lat: 33.749, lng: -84.388 });
   await seed({ dphId: "marietta", city: "marietta", county: "Cobb", area: "cobb", lat: 33.9526, lng: -84.5499 });
+  // area set but not yet matched to a Google place: no coordinates
+  await seed({ dphId: "no-coords", lat: null, lng: null });
+  await seed({ dphId: "half-coords", lat: 34.0, lng: null });
   await db.insert(schema.establishmentCuisine).values([
     { establishmentId: ids["alpharetta"]!, cuisineSlug: "thai" },
     { establishmentId: ids["roswell"]!, cuisineSlug: "pizza" },
@@ -65,6 +68,14 @@ afterAll(async () => {
 });
 
 describe("queryCandidates filters", () => {
+  it("excludes rows with NULL lat or lng; unmatched rows with coordinates stay", async () => {
+    const n = await names({});
+    expect(n).not.toContain("no-coords");
+    expect(n).not.toContain("half-coords");
+    expect(n).toContain("alpharetta"); // no google/yelp id, but has coordinates
+    expect(await names({ areas: ["north-fulton"] })).toEqual(["alpharetta", "roswell"]);
+  });
+
   it("never returns null-area rows, even with no filter", async () => {
     const n = await names({});
     expect(n).not.toContain("atlanta");

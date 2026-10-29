@@ -27,6 +27,20 @@ describe("parseEstablishmentList", () => {
     expect(r?.dphId.length).toBeGreaterThan(3);
   });
 
+  it("parses the last inspection date to ISO", () => {
+    expect(parseEstablishmentList(fulton, "Fulton")[0]?.lastInspectedOn).toBe("2026-10-28");
+  });
+
+  it.each([
+    ["absent", { "2": "Permit Type: Food Service" }],
+    ["blank", { "2": "Permit Type: Food Service", "5": "Last Inspection Date: " }],
+    ["unparseable", { "2": "Permit Type: Food Service", "5": "Last Inspection Date: soon" }],
+    ["impossible", { "2": "Permit Type: Food Service", "5": "Last Inspection Date: 13-45-2026" }],
+  ])("lastInspectedOn is null when %s", (_n, columns) => {
+    const p = [{ id: "x", name: "y", mapAddress: "1 A ST \r\nMARIETTA, GA 30060", columns }];
+    expect(parseEstablishmentList(p, "Cobb")[0]?.lastInspectedOn).toBeNull();
+  });
+
   it("keeps the portal id verbatim", () => {
     expect(parseEstablishmentList(fulton, "Fulton")[0]?.dphId).toBe("ODc1ODAz");
   });

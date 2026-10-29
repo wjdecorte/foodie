@@ -38,8 +38,8 @@ export const establishment = pgTable(
     city: text("city").notNull(),
     county: text("county").notNull(),
     area: text("area", { enum: AREAS }),
-    lat: doublePrecision("lat").notNull(),
-    lng: doublePrecision("lng").notNull(),
+    lat: doublePrecision("lat"),
+    lng: doublePrecision("lng"),
     location: geographyPoint("location").generatedAlwaysAs(
       sql`ST_SetSRID(ST_MakePoint(lng, lat), 4326)::geography`,
     ),

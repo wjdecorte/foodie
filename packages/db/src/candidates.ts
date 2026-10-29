@@ -2,7 +2,9 @@
 // evaluate (areas, city, near, bounds, cuisines). Price, rating and health filters
 // are NOT applied here: they are applied after enrichment in the API layer (core's
 // applyFilters), and this query must never exclude a restaurant that it would keep.
-// Unmatched restaurants (no google/yelp ids) are still candidates.
+// Unmatched restaurants (no google/yelp ids) are still candidates, but rows with NULL
+// lat or lng are EXCLUDED: coordinates come from the Google Place match (ingest inserts
+// them as NULL), so no coordinates = not yet matched = not shown.
 import type { Area, Establishment, Filters, Inspection } from "@askkevin/core";
 import { and, asc, desc, eq, gt, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 import type { Db } from "./client.ts";
@@ -50,7 +52,11 @@ export async function queryCandidates(
   page: { cursor?: string; limit: number },
 ): Promise<CandidatePage> {
   const limit = clampLimit(page.limit);
-  const conds: (SQL | undefined)[] = [isNotNull(establishment.area)];
+  const conds: (SQL | undefined)[] = [
+    isNotNull(establishment.area),
+    isNotNull(establishment.lat),
+    isNotNull(establishment.lng),
+  ];
 
   if (page.cursor) conds.push(gt(establishment.id, decodeCursor(page.cursor)));
   if (f.areas?.length) conds.push(inArray(establishment.area, f.areas));
@@ -121,8 +127,8 @@ export async function queryCandidates(
       city: r.city,
       county: r.county,
       area: r.area as Area | null,
-      lat: r.lat,
-      lng: r.lng,
+      lat: r.lat as number, // non-null: guaranteed by the isNotNull filters above
+      lng: r.lng as number,
       googlePlaceId: r.googlePlaceId,
       yelpId: r.yelpId,
       matchConfidence: r.matchConfidence,

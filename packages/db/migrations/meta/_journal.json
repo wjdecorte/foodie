@@ -8,6 +8,13 @@
       "when": 1793310531540,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1793312436742,
+      "tag": "0001_nullable_coordinates",
+      "breakpoints": true
     }
   ]
 }

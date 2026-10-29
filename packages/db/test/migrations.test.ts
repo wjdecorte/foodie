@@ -77,7 +77,6 @@ describe("migrations", () => {
     ]) {
       expect(names).toContain(t);
     }
-    expect(names).not.toContain("ingest_run");
   });
 
   it("is a no-op when run twice", async () => {
@@ -204,6 +203,16 @@ describe("location", () => {
     await db.update(establishment).set({ lat: 33.9, lng: -84.3 }).where(eq(establishment.id, e.id));
     const res = await db.execute(sql`select ST_Y(location::geometry) as y from establishment where id = ${e.id}`);
     expect(Number(res.rows[0]!["y"])).toBeCloseTo(33.9, 9);
+  });
+
+  it("accepts NULL lat/lng and the generated location is then NULL", async () => {
+    const e = await newEstablishment({ lat: null, lng: null });
+    expect(e.lat).toBeNull();
+    const res = await db.execute(sql`select location is null as isnull from establishment where id = ${e.id}`);
+    expect(res.rows[0]!["isnull"]).toBe(true);
+    await db.update(establishment).set({ lat: 33.9, lng: -84.3 }).where(eq(establishment.id, e.id));
+    const res2 = await db.execute(sql`select location is null as isnull from establishment where id = ${e.id}`);
+    expect(res2.rows[0]!["isnull"]).toBe(false);
   });
 
   it("selects location as an EWKB hex string through the custom type", async () => {

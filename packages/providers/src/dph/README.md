@@ -48,6 +48,7 @@ details are never stored.
 
 ## API
 
+- `DphRecord.lastInspectedOn` is the ISO form of the list's "Last Inspection Date" (null if absent/unparseable); ingest uses it to skip re-fetching unchanged inspections.
 - `listEstablishmentsPage(county, page)`: one zero-based page; `[]` past the end; page 0
   empty throws `DphLayoutError` (a bad filter/encoding must not look like "no restaurants").
   Use this for resumable, time-budgeted crawls.

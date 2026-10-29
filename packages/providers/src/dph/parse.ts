@@ -59,6 +59,7 @@ export function parseEstablishmentList(payload: unknown, county: string): DphRec
       city: cityMatch[1].trim(),
       county,
       type,
+      lastInspectedOn: isoFromPortalDate(labelled(f.columns, "Last Inspection Date")),
     };
   });
 }
