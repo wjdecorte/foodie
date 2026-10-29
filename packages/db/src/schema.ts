@@ -48,6 +48,8 @@ export const establishment = pgTable(
     yelpId: text("yelp_id"),
     matchConfidence: real("match_confidence"),
     coordsRefreshedAt: timestamp("coords_refreshed_at", { withTimezone: true }),
+    /** DPH "Last Inspection Date" seen at the last ingest; drives inspection re-fetch. */
+    dphLastInspectedOn: date("dph_last_inspected_on", { mode: "string" }),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -149,3 +151,23 @@ export const matchReview = pgTable(
     check("match_review_provider_valid", sql`${t.provider} IN ('google','yelp')`),
   ],
 );
+
+/** One row per ingest invocation. */
+export const ingestRun = pgTable("ingest_run", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  upserted: integer("upserted").notNull().default(0),
+  skipped: integer("skipped").notNull().default(0),
+  failedCounties: jsonb("failed_counties").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  status: text("status").notNull(),
+});
+
+/** Resumable crawl position per county. */
+export const ingestCursor = pgTable("ingest_cursor", {
+  county: text("county").primaryKey(),
+  cycleStartedAt: timestamp("cycle_started_at", { withTimezone: true }).notNull(),
+  nextPage: integer("next_page").notNull().default(0),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+});

@@ -16,6 +16,8 @@
     "react-dom": "19.3.0",
     "@askkevin/api": "workspace:*",
     "@askkevin/core": "workspace:*",
+    "@askkevin/db": "workspace:*",
+    "@askkevin/providers": "workspace:*",
     "@askkevin/ui-tokens": "workspace:*"
   },
   "devDependencies": {

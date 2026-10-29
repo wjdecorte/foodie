@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { eq, sql } from "drizzle-orm";
 import { createTestDb } from "./harness.ts";
 import { migrate } from "../src/migrate.ts";
@@ -77,6 +79,18 @@ describe("migrations", () => {
     ]) {
       expect(names).toContain(t);
     }
+  });
+
+  it("creates the ingest tables", async () => {
+    const names = await tableNames();
+    expect(names).toContain("ingest_run");
+    expect(names).toContain("ingest_cursor");
+  });
+
+  it("drizzle-kit generate reports no schema changes", () => {
+    const cwd = fileURLToPath(new URL("..", import.meta.url));
+    const out = execFileSync("pnpm", ["exec", "drizzle-kit", "generate"], { cwd, encoding: "utf8" });
+    expect(out).toContain("No schema changes");
   });
 
   it("is a no-op when run twice", async () => {

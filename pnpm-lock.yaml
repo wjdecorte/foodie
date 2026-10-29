@@ -196,6 +196,12 @@ importers:
       '@askkevin/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@askkevin/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@askkevin/providers':
+        specifier: workspace:*
+        version: link:../../packages/providers
       '@askkevin/ui-tokens':
         specifier: workspace:*
         version: link:../../packages/ui-tokens
@@ -260,6 +266,9 @@ importers:
       '@askkevin/core':
         specifier: workspace:*
         version: link:../core
+      '@askkevin/providers':
+        specifier: workspace:*
+        version: link:../providers
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)
