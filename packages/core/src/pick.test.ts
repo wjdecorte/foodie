@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { view } from "./fixtures";
+import { view } from "../test/fixtures";
 import { pickRandom } from "./pick";
 
 describe("pickRandom", () => {
@@ -8,6 +8,11 @@ describe("pickRandom", () => {
     expect(pickRandom(items, { rng: () => 0 })?.establishment.id).toBe("a");
     expect(pickRandom(items, { rng: () => 0.5 })?.establishment.id).toBe("b");
     expect(pickRandom(items, { rng: () => 0.999 })?.establishment.id).toBe("c");
+  });
+  it("clamps out-of-range or NaN rng", () => {
+    expect(pickRandom(items, { rng: () => 1 })?.establishment.id).toBe("c");
+    expect(pickRandom(items, { rng: () => -0.1 })?.establishment.id).toBe("a");
+    expect(pickRandom(items, { rng: () => NaN })?.establishment.id).toBe("a");
   });
   it("honors exclude", () => {
     expect(pickRandom(items, { rng: () => 0, exclude: ["a"] })?.establishment.id).toBe("b");

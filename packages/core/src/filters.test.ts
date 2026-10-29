@@ -1,17 +1,11 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { applyFilters } from "./filters";
-import { rating, view } from "./fixtures";
+import { rating, view } from "../test/fixtures";
 import type { Area, Filters } from "./types";
 
 const ids = (r: { items: { establishment: { id: string } }[] }) =>
   r.items.map((i) => i.establishment.id);
-
-function withoutKey(f: Filters, k: keyof Filters): Filters {
-  const copy: Filters = { ...f };
-  delete copy[k];
-  return copy;
-}
 
 describe("applyFilters", () => {
   it("empty filters keep everything", () => {
@@ -55,6 +49,12 @@ describe("applyFilters", () => {
     ];
     expect(ids(applyFilters(items, { cuisines: ["thai", "pizza"] }))).toEqual(["a", "b"]);
     expect(ids(applyFilters(items, { cuisines: ["pizza"] }))).toEqual(["b"]);
+  });
+
+  it("empty-array filters mean no filter; cuisines match case-insensitively", () => {
+    const items = [view("a", { google: rating("google", { cuisines: ["thai"] }) }), view("b")];
+    expect(ids(applyFilters(items, { areas: [], cuisines: [] }))).toEqual(["a", "b"]);
+    expect(ids(applyFilters(items, { cuisines: ["THAI"] }))).toEqual(["a"]);
   });
 
   it("price range; unknown excluded unless includeUnknownPrice", () => {
@@ -144,65 +144,109 @@ describe("applyFilters", () => {
     expect(ids(applyFilters(items, { areas: ["cobb"], minHealth: 90 }))).toEqual(["a"]);
   });
 
-  const arbView = fc.record({
-    id: fc.string({ minLength: 1, maxLength: 4 }),
-    area: fc.constantFrom("cobb", "forsyth", null),
-    avg: fc.option(fc.integer({ min: 40, max: 100 }), { nil: null }),
-    g: fc.option(fc.double({ min: 1, max: 5, noNaN: true }), { nil: null }),
-    price: fc.constantFrom(1, 2, 3, 4, null),
-  }).map((r) =>
-    view(r.id, {
-      est: { area: r.area },
-      health: { average: r.avg, grade: r.avg === null ? null : r.avg >= 90 ? "A" : "B" },
-      google: rating("google", { rating: r.g, priceTier: r.price }),
-    }),
-  );
-  const arbFilters: fc.Arbitrary<Filters> = fc.record(
+  const oneOf = <T,>(...xs: T[]) => fc.constantFrom(...xs);
+  const arbInfo = (provider: "google" | "yelp") =>
+    fc
+      .option(
+        fc.record({
+          rating: fc.option(fc.integer({ min: 20, max: 50 }).map((n) => n / 10), { nil: null }),
+          reviewCount: fc.option(fc.integer({ min: 0, max: 200 }), { nil: null }),
+          priceTier: fc.option(oneOf<1 | 2 | 3 | 4>(1, 2, 3, 4), { nil: null }),
+          cuisines: fc.subarray(["thai", "pizza", "sushi"]),
+          status: oneOf<"ok" | "unavailable">("ok", "ok", "unavailable"),
+        }),
+        { nil: null },
+      )
+      .map((o) => (o ? rating(provider, o) : null));
+  const arbView = fc
+    .record({
+      id: fc.uuid(),
+      area: oneOf<Area | null>("cobb", "forsyth", "dunwoody", null),
+      city: oneOf("Roswell", "Marietta", "Cumming"),
+      lat: fc.double({ min: 33.5, max: 34.5, noNaN: true }),
+      lng: fc.double({ min: -85, max: -84, noNaN: true }),
+      avg: fc.option(fc.integer({ min: 40, max: 100 }), { nil: null }),
+      google: arbInfo("google"),
+      yelp: arbInfo("yelp"),
+    })
+    .map((r) =>
+      view(r.id, {
+        est: { area: r.area, city: r.city, lat: r.lat, lng: r.lng },
+        health: {
+          average: r.avg,
+          grade: r.avg === null ? null : r.avg >= 90 ? "A" : r.avg >= 80 ? "B" : r.avg >= 70 ? "C" : "F",
+        },
+        google: r.google,
+        yelp: r.yelp,
+      }),
+    );
+  const tier = oneOf<1 | 2 | 3 | 4>(1, 2, 3, 4);
+  const arbAll = fc.record(
     {
-      areas: fc.constant<Area[]>(["cobb"]),
+      areas: fc.subarray<Area>(["cobb", "forsyth", "dunwoody"]),
+      city: oneOf("Roswell", "marietta", "Cumming"),
+      near: fc.record({
+        lat: fc.double({ min: 33.5, max: 34.5, noNaN: true }),
+        lng: fc.double({ min: -85, max: -84, noNaN: true }),
+        radiusMi: fc.integer({ min: 0, max: 80 }),
+      }),
+      bounds: fc.record({
+        n: fc.double({ min: 34, max: 34.5, noNaN: true }),
+        s: fc.double({ min: 33.5, max: 34, noNaN: true }),
+        e: fc.double({ min: -84.5, max: -84, noNaN: true }),
+        w: fc.double({ min: -85, max: -84.5, noNaN: true }),
+      }),
+      cuisines: fc.subarray(["thai", "Pizza", "sushi"]),
+      priceMin: tier,
+      priceMax: tier,
+      includeUnknownPrice: fc.boolean(),
+      minGoogle: fc.integer({ min: 20, max: 50 }).map((n) => n / 10),
+      minYelp: fc.integer({ min: 20, max: 50 }).map((n) => n / 10),
+      minReviews: fc.integer({ min: 0, max: 200 }),
       minHealth: fc.integer({ min: 40, max: 100 }),
-      minGoogle: fc.double({ min: 1, max: 5, noNaN: true }),
-      priceMax: fc.constantFrom<1 | 2 | 3 | 4>(1, 2, 3, 4),
+      minGrade: oneOf<"A" | "B" | "C" | "F">("A", "B", "C", "F"),
       includeNoInspection: fc.boolean(),
     },
     { requiredKeys: [] },
   );
-
-  it("property: adding a filter never increases result count", () => {
-    fc.assert(
-      fc.property(
-        fc.array(arbView, { maxLength: 20 }),
-        arbFilters,
-        fc.integer({ min: 40, max: 100 }),
-        (items, f, minHealth) => {
-          const base = applyFilters(items, f).items.length;
-          const more = applyFilters(items, { ...f, minHealth: Math.max(minHealth, f.minHealth ?? 0) });
-          expect(more.items.length).toBeLessThanOrEqual(base);
-          expect(applyFilters(items, { ...f, areas: ["cobb"] }).items.length).toBeLessThanOrEqual(
-            applyFilters(items, withoutKey(f, "areas")).items.length,
-          );
-        },
-      ),
-    );
+  // 0-3 constraints per filter set so results are usually neither empty nor total
+  const arbSingle: fc.Arbitrary<Filters> = arbAll.chain((all) => {
+    const keys = Object.keys(all) as (keyof Filters)[];
+    return fc.constantFrom(...keys).map((k) => ({ [k]: all[k] }) as Filters);
   });
+  const arbFilters: fc.Arbitrary<Filters> = fc
+    .array(arbSingle, { maxLength: 3 })
+    .map((parts) => Object.assign({}, ...parts) as Filters);
+  const arbItems = fc.array(arbView, { minLength: 5, maxLength: 25 });
+  const idSet = (r: { items: { establishment: { id: string } }[] }) => new Set(ids(r));
 
-  it("property: adding priceMax to any filter never increases count", () => {
+  it("property: adding a filter never adds results (subset)", () => {
+    let narrowed = 0;
     fc.assert(
-      fc.property(fc.array(arbView, { maxLength: 20 }), arbFilters, (items, f) => {
-        const without = applyFilters(items, withoutKey(f, "priceMax")).items.length;
-        const withIt = applyFilters(items, f).items.length;
-        if (f.priceMax !== undefined) expect(withIt).toBeLessThanOrEqual(without);
-        else expect(withIt).toBe(without);
+      fc.property(arbItems, arbFilters, arbFilters, (items, f, extra) => {
+        // extra contributes only filters f does not already set (pure addition)
+        const added: Filters = { ...f };
+        for (const [k, v] of Object.entries(extra)) {
+          if (!(k in f)) Object.assign(added, { [k]: v });
+        }
+        const base = idSet(applyFilters(items, f));
+        const more = idSet(applyFilters(items, added));
+        if (more.size < base.size) narrowed++;
+        for (const id of more) expect(base.has(id)).toBe(true);
       }),
     );
+    expect(narrowed).toBeGreaterThan(5);
   });
 
   it("property: idempotent", () => {
+    let nonEmpty = 0;
     fc.assert(
-      fc.property(fc.array(arbView, { maxLength: 20 }), arbFilters, (items, f) => {
+      fc.property(arbItems, arbFilters, (items, f) => {
         const once = applyFilters(items, f);
+        if (once.items.length > 0) nonEmpty++;
         expect(applyFilters(once.items, f).items).toEqual(once.items);
       }),
     );
+    expect(nonEmpty).toBeGreaterThan(5);
   });
 });

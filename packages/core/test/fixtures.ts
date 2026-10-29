@@ -1,4 +1,4 @@
-import type { HealthSummary, RatingInfo, RestaurantView } from "./types";
+import type { HealthSummary, RatingInfo, RestaurantView } from "../src/types";
 
 export function rating(
   provider: "google" | "yelp",

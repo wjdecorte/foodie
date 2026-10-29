@@ -36,12 +36,19 @@ function okInfo(info: RatingInfo | null): RatingInfo | null {
   return info && info.status === "ok" ? info : null;
 }
 
+/**
+ * `skipped`: provider listed when at least one item was kept because that
+ * provider could not be evaluated. Empty-array filters mean "no filter".
+ */
 export function applyFilters(
   items: RestaurantView[],
   f: Filters,
 ): { items: RestaurantView[]; skipped: Provider[] } {
   const skipped = new Set<Provider>();
-  const cuisineSet = f.cuisines && f.cuisines.length > 0 ? new Set(f.cuisines) : null;
+  const cuisineSet =
+    f.cuisines && f.cuisines.length > 0
+      ? new Set(f.cuisines.map((c) => c.toLowerCase()))
+      : null;
   const city = f.city?.trim().toLowerCase();
 
   /** true = passes (or cannot be evaluated); records skipped providers. */
@@ -60,14 +67,14 @@ export function applyFilters(
 
   const passes = (v: RestaurantView): boolean => {
     const e = v.establishment;
-    if (f.areas && !(e.area !== null && f.areas.includes(e.area))) return false;
+    if (f.areas && f.areas.length > 0 && !(e.area !== null && f.areas.includes(e.area))) return false;
     if (city !== undefined && e.city.trim().toLowerCase() !== city) return false;
     if (f.near && haversineMiles(f.near, e) > f.near.radiusMi) return false;
     if (f.bounds) {
       const b = f.bounds;
       if (e.lat > b.n || e.lat < b.s || e.lng > b.e || e.lng < b.w) return false;
     }
-    if (cuisineSet && !viewCuisines(v).some((c) => cuisineSet.has(c))) return false;
+    if (cuisineSet && !viewCuisines(v).some((c) => cuisineSet.has(c.toLowerCase()))) return false;
     if (f.priceMin !== undefined || f.priceMax !== undefined) {
       const tier = viewPriceTier(v);
       if (tier === null) {

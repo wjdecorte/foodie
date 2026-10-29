@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rating, view } from "./fixtures";
+import { rating, view } from "../test/fixtures";
 import { sortRestaurants } from "./sort";
 
 const ids = (xs: { establishment: { id: string } }[]) => xs.map((i) => i.establishment.id);

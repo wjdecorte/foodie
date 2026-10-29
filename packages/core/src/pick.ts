@@ -8,6 +8,9 @@ export function pickRandom(
   const skip = new Set(opts.exclude ?? []);
   const eligible = items.filter((i) => !skip.has(i.establishment.id));
   if (eligible.length === 0) return null;
-  const idx = Math.min(eligible.length - 1, Math.floor(rng() * eligible.length));
+  const idx = Math.max(
+    0,
+    Math.min(eligible.length - 1, Math.floor(rng() * eligible.length) || 0),
+  );
   return eligible[idx] ?? null;
 }
