@@ -108,7 +108,7 @@ describe("summarizeHealth", () => {
       fc.record({
         id: fc.string({ minLength: 1, maxLength: 4 }),
         inspectedOn: fc
-          .date({ min: new Date("2020-01-01"), max: new Date("2026-12-31") })
+          .date({ min: new Date("2020-01-01"), max: new Date("2026-12-31"), noInvalidDate: true })
           .map((d) => d.toISOString().slice(0, 10)),
         score: fc.integer({ min: 0, max: 100 }),
       }),
