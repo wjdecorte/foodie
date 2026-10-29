@@ -227,6 +227,8 @@ describe("applyFilters", () => {
         // extra contributes only filters f does not already set (pure addition)
         const added: Filters = { ...f };
         for (const [k, v] of Object.entries(extra)) {
+          // includeX flags only widen, so they are not valid "added" filters
+          if (k === "includeNoInspection" || k === "includeUnknownPrice") continue;
           if (!(k in f)) Object.assign(added, { [k]: v });
         }
         const base = idSet(applyFilters(items, f));
