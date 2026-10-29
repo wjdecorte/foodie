@@ -1,0 +1,20 @@
+{
+  "places": [
+    {
+      "id": "ChIJN1t_tDeuEmsRUsoyG83frY4",
+      "types": ["italian_restaurant", "restaurant", "food", "point_of_interest", "establishment"],
+      "formattedAddress": "123 Canton St, Roswell, GA 30075, USA",
+      "location": { "latitude": 34.0232, "longitude": -84.3616 },
+      "businessStatus": "OPERATIONAL",
+      "displayName": { "text": "Luigi's Trattoria", "languageCode": "en" },
+      "primaryType": "italian_restaurant"
+    },
+    {
+      "id": "ChIJ_second_place_000000000",
+      "types": ["restaurant", "food", "establishment"],
+      "formattedAddress": "125 Canton St, Roswell, GA 30075, USA",
+      "location": { "latitude": 34.0234, "longitude": -84.3612 },
+      "displayName": { "text": "Luigi's Pizza", "languageCode": "en" }
+    }
+  ]
+}

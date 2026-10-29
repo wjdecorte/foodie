@@ -1,0 +1,7 @@
+{
+  "id": "ChIJ_second_place_000000000",
+  "types": ["restaurant", "food", "establishment"],
+  "primaryType": "restaurant",
+  "googleMapsUri": "https://maps.google.com/?cid=222",
+  "businessStatus": "OPERATIONAL"
+}

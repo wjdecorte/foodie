@@ -1,0 +1,1 @@
+{ "error": { "code": 403, "message": "Quota exceeded for quota metric 'Requests' and limit 'Requests per minute'.", "status": "RESOURCE_EXHAUSTED", "details": [{ "@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "RATE_LIMIT_EXCEEDED" }] } }
