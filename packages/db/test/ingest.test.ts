@@ -281,10 +281,46 @@ describe("errors", () => {
 
   it("rethrows unexpected errors but still finalizes the run", async () => {
     const dph = fakeDph({ Cobb: [new TypeError("bug")] });
+    dph.listEstablishmentsPage = async () => {
+      throw new TypeError("bug");
+    };
     await expect(runIngest({ db, dph, now: NOW, ...only(["Cobb"]) })).rejects.toThrow("bug");
     const [run] = await db.select().from(ingestRun);
-    expect(run).toMatchObject({ status: "error" });
+    expect(run).toMatchObject({ status: "error", errorMessage: "bug" });
     expect(run!.finishedAt).not.toBeNull();
+  });
+});
+
+describe("gaps", () => {
+  it("a mid-county failure resumes at the stored next_page, not 0", async () => {
+    const p = (id: string) => [rec(id, "MARIETTA", "Cobb")];
+    const bad = fakeDph({ Cobb: [p("c1"), p("c2"), new DphRequestError("x", 500)] });
+    const r1 = await runIngest({ db, dph: bad, now: NOW, ...only(["Cobb"]) });
+    expect(r1.failedCounties).toEqual(["Cobb"]);
+    expect((await db.select().from(ingestCursor))[0]!.nextPage).toBe(2);
+    const good = fakeDph({ Cobb: [p("c1"), p("c2"), p("c3")] });
+    const r2 = await runIngest({ db, dph: good, now: NOW, ...only(["Cobb"]) });
+    expect(good.pageCalls[0]).toBe("Cobb:2");
+    expect(r2.done).toBe(true);
+    expect(await rows()).toHaveLength(3);
+  });
+
+  it("null vs null lastInspectedOn does not trigger a refetch", async () => {
+    const mk = () => fakeDph({ Cobb: [[rec("c1", "MARIETTA", "Cobb", { lastInspectedOn: null })]] });
+    await runIngest({ db, dph: mk(), now: NOW, ...only(["Cobb"]) });
+    const b = mk();
+    await runIngest({ db, dph: b, now: NOW, ...only(["Cobb"]), cycleMinAgeDays: 0 });
+    expect(b.inspCalls).toEqual([]);
+  });
+
+  it("a changed-date refetch leaves no duplicate inspection rows", async () => {
+    const insp = { c1: [{ id: "a", inspectedOn: "2026-10-01", score: 95 }, { id: "b", inspectedOn: "2026-04-01", score: 85 }] };
+    const mk = (last: string) => fakeDph({ Cobb: [[rec("c1", "MARIETTA", "Cobb", { lastInspectedOn: last })]] }, insp);
+    await runIngest({ db, dph: mk("2026-10-01"), now: NOW, ...only(["Cobb"]) });
+    const b = mk("2026-10-20");
+    await runIngest({ db, dph: b, now: NOW, ...only(["Cobb"]), cycleMinAgeDays: 0 });
+    expect(b.inspCalls).toEqual(["c1"]);
+    expect(await db.select().from(inspection)).toHaveLength(2);
   });
 });
 

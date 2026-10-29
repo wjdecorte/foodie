@@ -1,10 +1,12 @@
-import { fileURLToPath } from "node:url";
+import path from "node:path";
 import { migrate as drizzleMigrate } from "drizzle-orm/node-postgres/migrator";
 import type { Db } from "./client.ts";
 
-export const MIGRATIONS_FOLDER = fileURLToPath(new URL("../migrations", import.meta.url));
+// Resolved lazily: bundlers (Next/Turbopack) evaluate this module at build time, where
+// import.meta.dirname is undefined; migrate() only ever runs in Node.
+export const migrationsFolder = () => path.join(import.meta.dirname, "..", "migrations");
 
 /** Applies pending SQL migrations; safe to call repeatedly. */
 export async function migrate(db: Db): Promise<void> {
-  await drizzleMigrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+  await drizzleMigrate(db, { migrationsFolder: migrationsFolder() });
 }

@@ -1,21 +1,22 @@
 import { createDb, createIngestHandler, runIngest } from "@askkevin/db";
 import { createDphSource } from "@askkevin/providers";
 
-export const runtime = "nodejs";
 export const maxDuration = 300;
 
 const PORTAL_API = "https://ga.healthinspections.us/stateofgeorgia/API/index.cfm";
 
-export async function GET(req: Request): Promise<Response> {
-  const { db, close } = createDb(process.env.DATABASE_URL ?? "");
-  const dph = createDphSource({ baseUrl: PORTAL_API, delayMs: 1000 });
-  const handler = createIngestHandler({
-    run: () => runIngest({ db, dph, now: new Date() }),
+export function GET(req: Request): Promise<Response> {
+  return createIngestHandler({
     cronSecret: process.env.CRON_SECRET,
-  });
-  try {
-    return await handler(req);
-  } finally {
-    await close();
-  }
+    run: async () => {
+      const url = process.env.DATABASE_URL;
+      if (!url) throw new Error("DATABASE_URL is not set");
+      const { db, close } = createDb(url);
+      try {
+        return await runIngest({ db, dph: createDphSource({ baseUrl: PORTAL_API, delayMs: 1000 }), now: new Date() });
+      } finally {
+        await close();
+      }
+    },
+  })(req);
 }

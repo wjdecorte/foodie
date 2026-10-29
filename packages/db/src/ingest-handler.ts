@@ -22,7 +22,8 @@ export function createIngestHandler(deps: IngestHandlerDeps): (req: Request) => 
     }
     try {
       return Response.json(await deps.run());
-    } catch {
+    } catch (err) {
+      console.error("ingest failed", err instanceof Error ? err.message : String(err));
       return Response.json({ error: "Ingest failed" }, { status: 500 });
     }
   };

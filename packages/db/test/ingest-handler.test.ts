@@ -1,8 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createIngestHandler } from "../src/ingest-handler.ts";
 
 const result = { upserted: 3, skipped: 1, failedCounties: [], done: true, pagesFetched: 2 };
 const req = (auth?: string) => new Request("http://x/api/cron/ingest", { headers: auth ? { authorization: auth } : {} });
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("createIngestHandler", () => {
   it("401 with no header, wrong secret, wrong scheme; run not called", async () => {
@@ -30,7 +32,8 @@ describe("createIngestHandler", () => {
     expect(await res.json()).toEqual(result);
   });
 
-  it("500 with a sanitized body when run throws", async () => {
+  it("500 with a sanitized body when run throws, logging only the message", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const h = createIngestHandler({
       run: async () => {
         throw new Error("connection to postgres://u:pw@host failed\n at stack");
@@ -42,5 +45,16 @@ describe("createIngestHandler", () => {
     const text = await res.text();
     expect(JSON.parse(text)).toEqual({ error: "Ingest failed" });
     expect(text).not.toMatch(/postgres|stack/);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0]![0]).toBe("ingest failed");
+    expect(String(spy.mock.calls[0]![1])).toContain("connection to postgres");
+    expect(spy.mock.calls[0]).toHaveLength(2); // message only, no error object / stack
+  });
+
+  it("logs non-Error throws as strings", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const h = createIngestHandler({ run: () => Promise.reject("weird"), cronSecret: "s" });
+    expect((await h(req("Bearer s"))).status).toBe(500);
+    expect(spy).toHaveBeenCalledWith("ingest failed", "weird");
   });
 });

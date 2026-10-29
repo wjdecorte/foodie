@@ -2,6 +2,15 @@
 // each, so a full crawl spans many cron invocations: per-county progress lives in
 // `ingest_cursor`. Establishments are upserted by dph_id; lat/lng and google/yelp ids are
 // left NULL here (filled by the match tasks). Rows not seen are never deleted.
+//
+// Operational notes:
+// - A page or record that fails persistently stalls its county at that page: the county
+//   lands in failedCounties / ingest_run.failed_counties on every run and the cursor stays
+//   put. Alerting on that comes with the monitoring task.
+// - A run killed by the platform (timeout) never finalizes, so its ingest_run row keeps
+//   status 'running' and finished_at NULL.
+// - Concurrent invocations are idempotent-safe (upserts by dph_id / inspection key; cursor
+//   writes are last-writer-wins) but may repeat work; there is no overlap guard yet.
 import { areaForCity, gradeFor } from "@askkevin/core";
 import {
   DphCircuitOpenError,
@@ -62,6 +71,7 @@ export async function runIngest(deps: RunIngestDeps): Promise<RunIngestResult> {
   const seen = new Set<string>();
   const outcomes: Outcome[] = [];
   let status = "error";
+  let errorMessage: string | null = null;
 
   const finalize = async () => {
     await db
@@ -72,6 +82,7 @@ export async function runIngest(deps: RunIngestDeps): Promise<RunIngestResult> {
         skipped: result.skipped,
         failedCounties: result.failedCounties,
         status,
+        errorMessage,
       })
       .where(eq(ingestRun.id, runId));
   };
@@ -191,6 +202,9 @@ export async function runIngest(deps: RunIngestDeps): Promise<RunIngestResult> {
       !stopped && outcomes.length === counties.length && outcomes.every((o) => o === "complete" || o === "skipped");
     status = stopped ? "stopped" : result.done ? "complete" : "partial";
     return result;
+  } catch (err) {
+    errorMessage = (err instanceof Error ? err.message : String(err)).slice(0, 500);
+    throw err;
   } finally {
     await finalize();
   }

@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { eq, sql } from "drizzle-orm";
 import { createTestDb } from "./harness.ts";
@@ -88,9 +90,20 @@ describe("migrations", () => {
   });
 
   it("drizzle-kit generate reports no schema changes", () => {
-    const cwd = fileURLToPath(new URL("..", import.meta.url));
-    const out = execFileSync("pnpm", ["exec", "drizzle-kit", "generate"], { cwd, encoding: "utf8" });
-    expect(out).toContain("No schema changes");
+    // Run against a scratch copy (inside the package so modules resolve) so a failure
+    // can never write a migration into the checkout.
+    const pkg = fileURLToPath(new URL("..", import.meta.url));
+    const tmp = mkdtempSync(path.join(pkg, ".tmp-drizzle-"));
+    try {
+      cpSync(path.join(pkg, "migrations"), path.join(tmp, "migrations"), { recursive: true });
+      mkdirSync(path.join(tmp, "src"));
+      cpSync(path.join(pkg, "src", "schema.ts"), path.join(tmp, "src", "schema.ts"));
+      cpSync(path.join(pkg, "drizzle.config.ts"), path.join(tmp, "drizzle.config.ts"));
+      const out = execFileSync("pnpm", ["exec", "drizzle-kit", "generate"], { cwd: tmp, encoding: "utf8" });
+      expect(out).toContain("No schema changes");
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 
   it("is a no-op when run twice", async () => {

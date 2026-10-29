@@ -161,6 +161,8 @@ export const ingestRun = pgTable("ingest_run", {
   skipped: integer("skipped").notNull().default(0),
   failedCounties: jsonb("failed_counties").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
   status: text("status").notNull(),
+  /** Short message (no stack) when status is "error". */
+  errorMessage: text("error_message"),
 });
 
 /** Resumable crawl position per county. */
