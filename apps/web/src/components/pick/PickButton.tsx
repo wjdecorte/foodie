@@ -12,7 +12,7 @@ export function PickButton({ onClick, busy, buttonRef }: { onClick: () => void; 
   return (
     <div
       data-testid="pick-bar"
-      className="max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-10 max-md:flex max-md:justify-end max-md:border-t-2 max-md:border-border-strong max-md:bg-surface max-md:p-2"
+      className="max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-10 max-md:flex max-md:justify-end max-md:border-t-2 max-md:border-border-strong max-md:bg-surface max-md:p-2 max-md:pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]"
     >
       <button
         ref={buttonRef}

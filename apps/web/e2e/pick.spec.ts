@@ -96,6 +96,7 @@ test.describe("Pick one for me (desktop)", () => {
     expect(log.excludes).toEqual([null]);
     await none.getByRole("button", { name: "Clear Cuisine" }).click();
     await expect(panel(page)).toHaveCount(0); // any filter change resets the session
+    await expect(pickButton(page)).toBeFocused(); // focus did not drop to <body>
     await expect(page.getByRole("list", { name: "Restaurants" }).getByRole("listitem")).toHaveCount(6);
   });
 
@@ -170,10 +171,10 @@ test.describe("Pick one for me (desktop)", () => {
 
     const save = panel(page).getByRole("button", { name: `Save ${name} to shortlist` });
     await save.click();
-    await expect(panel(page).getByRole("button", { name: `Remove ${name} from shortlist` })).toHaveAttribute("aria-pressed", "true");
+    await expect(panel(page).getByRole("button", { name: `Saved ${name}, remove from shortlist` })).toHaveText("Saved");
     await expect(page.getByTestId("shortlist-link")).toHaveText("Shortlist (1)");
     // the same restaurant in the list below reads as saved too
-    await expect(page.getByRole("list", { name: "Restaurants" }).getByRole("button", { name: `Remove ${name} from shortlist` })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Restaurants" }).getByRole("button", { name: `Saved ${name}, remove from shortlist` })).toBeVisible();
 
     const details = panel(page).getByRole("link", { name: `View details: ${name}` });
     await expect(details).toHaveText("View details");
@@ -200,7 +201,7 @@ test.describe("Pick one for me (desktop)", () => {
     };
     await tabTo(panel(page).getByRole("button", { name: `Save ${name} to shortlist` }));
     await page.keyboard.press("Space");
-    await expect(panel(page).getByRole("button", { name: `Remove ${name} from shortlist` })).toHaveAttribute("aria-pressed", "true");
+    await expect(panel(page).getByRole("button", { name: `Saved ${name}, remove from shortlist` })).toHaveText("Saved");
     await tabTo(panel(page).getByRole("button", { name: "Not this one" }));
     await page.keyboard.press("Tab");
     await expect(panel(page).getByRole("link", { name: /^View details/ })).toBeFocused();
@@ -208,7 +209,7 @@ test.describe("Pick one for me (desktop)", () => {
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(new RegExp(`/restaurants/${href}$`));
     await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
-    await expect(page.locator('[data-slot="save"]').getByRole("button", { name: `Remove ${name} from shortlist` })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator('[data-slot="save"]').getByRole("button", { name: `Saved ${name}, remove from shortlist` })).toHaveText("Saved");
   });
 
   test("shows a skeleton row while picking and an error with Retry that does not repeat anyone", async ({ page }) => {
@@ -348,6 +349,28 @@ test.describe("Pick one for me (phone)", () => {
     const mb = (await more.boundingBox())!;
     const barBox = (await bar.boundingBox())!;
     expect(mb.y + mb.height).toBeLessThanOrEqual(barBox.y);
+  });
+
+  test("Focus Not Obscured: tabbing through rows never leaves a focused control under the bar; the viewport allows safe-area insets", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("list", { name: "Restaurants" }).getByRole("listitem")).toHaveCount(20);
+    expect(await page.locator('meta[name="viewport"]').getAttribute("content")).toContain("viewport-fit=cover");
+    const barTop = (await page.getByTestId("pick-bar").boundingBox())!.y;
+    await pickButton(page).focus();
+    let checked = 0;
+    for (let i = 0; i < 60; i++) {
+      await page.keyboard.press("Tab");
+      const r = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement;
+        if (!el || el.closest("[data-testid=pick-bar]") || !el.closest("[role=tabpanel]")) return null;
+        const b = el.getBoundingClientRect();
+        return { top: b.top, bottom: b.bottom, name: el.getAttribute("aria-label") ?? el.textContent };
+      });
+      if (!r) continue;
+      checked++;
+      expect(r.bottom, `${r.name} is under the bar`).toBeLessThanOrEqual(barTop + 0.5);
+    }
+    expect(checked).toBeGreaterThan(15);
   });
 
   test("the panel opens at the top of the list and the result is announced", async ({ page }) => {

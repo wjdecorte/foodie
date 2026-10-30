@@ -24,9 +24,9 @@ export function ShortlistLink({ current = false }: { current?: boolean }) {
   );
 }
 
-/** The one-time, quiet "Saving is limited to this tab" notice (storage blocked: the list lasts for this tab only). */
+/** The one-time, quiet "Saving is limited to this tab" notice (localStorage blocked: sessionStorage keeps the list for this tab), or "this page" when only memory works. */
 export function StorageNotice() {
-  const { visible, dismiss } = useStorageNotice();
+  const { visible, scope, dismiss } = useStorageNotice();
   return (
     <div role="status" aria-live="polite" data-testid="storage-notice-region">
       {visible && (
@@ -34,7 +34,7 @@ export function StorageNotice() {
           data-testid="storage-notice"
           className="flex flex-wrap items-center gap-x-3 border-b-2 border-border-strong bg-surface-sunken px-4 py-1 text-sm md:px-6"
         >
-          <span>Saving is limited to this tab</span>
+          <span>Saving is limited to this {scope}</span>
           <button type="button" className="f-page min-h-11 font-semibold underline md:min-h-8" onClick={dismiss}>
             Got it
           </button>

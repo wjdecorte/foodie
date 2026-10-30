@@ -201,6 +201,30 @@ describe("shortlist store", () => {
     expect(store.serverIds()).toBe(store.serverIds());
   });
 
+  it("move with visibleIds swaps with the nearest visible neighbour and leaves hidden ids in place", () => {
+    const { store } = make();
+    [1, 2, 3, 4].forEach((n) => store.add(id(n))); // 2 is hidden (unavailable)
+    const visible = [id(1), id(3), id(4)];
+    store.move(id(3), "up", visible);
+    expect(store.ids()).toEqual([id(3), id(2), id(1), id(4)]);
+    store.move(id(4), "up", [id(3), id(1), id(4)]);
+    expect(store.ids()).toEqual([id(3), id(2), id(4), id(1)]);
+    // edges of the visible list are no-ops even though a hidden id is adjacent
+    const before = store.ids();
+    store.move(id(3), "up", [id(3), id(4), id(1)]);
+    store.move(id(1), "down", [id(3), id(4), id(1)]);
+    store.move(id(2), "up", [id(3), id(4), id(1)]); // hidden id itself
+    expect(store.ids()).toBe(before);
+    // no visible ids at all: nothing moves
+    store.move(id(3), "down", []);
+    expect(store.ids()).toBe(before);
+    // hidden id at the very end / start
+    const e = make();
+    [1, 2, 3].forEach((n) => e.store.add(id(n)));
+    e.store.move(id(3), "up", [id(1), id(3)]);
+    expect(e.store.ids()).toEqual([id(3), id(2), id(1)]);
+  });
+
   it("mergeInto: local order first, then unseen remote ids, no duplicates, capped, and stored", () => {
     const { store, storage, events } = make();
     store.add(id(2));
@@ -212,5 +236,67 @@ describe("shortlist store", () => {
     const full = make();
     for (let n = 1; n <= MAX_SHORTLIST - 1; n++) full.store.add(id(n));
     expect(full.store.mergeInto([id(500), id(501)])).toHaveLength(MAX_SHORTLIST);
+  });
+});
+
+describe("storage tiers", () => {
+  const throwing = (): StorageLike => ({
+    getItem: () => {
+      throw new Error("blocked");
+    },
+    setItem: () => {
+      throw new Error("blocked");
+    },
+  });
+
+  it("falls back from localStorage to sessionStorage, which survives a new store (a navigation)", () => {
+    const session = memStorage();
+    const make2 = () => createShortlistStore({ storages: [() => throwing(), () => session.storage], events: bus() });
+    const a = make2();
+    expect(a.scope()).toBe("tab");
+    a.add(id(1));
+    a.add(id(2));
+    expect(a.limited()).toBe(true);
+    expect(a.noticePending()).toBe(true);
+    expect(a.scope()).toBe("tab");
+    expect(JSON.parse(session.data.get(SHORTLIST_KEY)!)).toEqual([id(1), id(2)]);
+    expect(make2().ids()).toEqual([id(1), id(2)]); // "next page"
+  });
+
+  it("uses memory only when both are blocked, and says the scope is the page", () => {
+    const a = createShortlistStore({ storages: [() => throwing(), () => throwing()], events: bus() });
+    a.add(id(1));
+    expect(a.ids()).toEqual([id(1)]);
+    expect(a.scope()).toBe("page");
+    expect(a.noticePending()).toBe(true);
+    expect(createShortlistStore({ storages: [() => throwing(), () => throwing()], events: bus() }).ids()).toEqual([]);
+  });
+
+  it("moves a list to the next tier when a write fails (quota) without losing it", () => {
+    const local = memStorage();
+    let writes = 0;
+    const flaky: StorageLike = {
+      getItem: local.storage.getItem,
+      setItem: (k, v) => {
+        if (writes++ > 0) throw new Error("quota");
+        local.storage.setItem(k, v);
+      },
+    };
+    const session = memStorage();
+    const s = createShortlistStore({ storages: [() => flaky, () => session.storage], events: bus() });
+    s.add(id(1));
+    expect(s.limited()).toBe(false); // localStorage still works
+    s.add(id(2));
+    expect(s.ids()).toEqual([id(1), id(2)]);
+    expect(JSON.parse(session.data.get(SHORTLIST_KEY)!)).toEqual([id(1), id(2)]);
+    expect(s.scope()).toBe("tab");
+    expect(s.limited()).toBe(true);
+  });
+
+  it("a healthy localStorage is the tab-independent default and reports no limit", () => {
+    const s = createShortlistStore({ storages: [() => memStorage().storage], events: bus() });
+    s.add(id(1));
+    expect(s.limited()).toBe(false);
+    expect(s.noticePending()).toBe(false);
   });
 });

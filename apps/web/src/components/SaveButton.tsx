@@ -8,8 +8,9 @@ import { BookmarkIcon, CheckIcon } from "./icons";
 export const FULL_MESSAGE = `Shortlist is full (${MAX_SHORTLIST})`;
 
 /**
- * The one Save / Saved toggle (rows, the Pick panel, the detail page). A standard toggle button:
- * aria-pressed, a label that names the restaurant and the action, a 44px target on phones, and for
+ * The one Save / Saved control (rows, the Pick panel, the detail page). Not aria-pressed (that would
+ * announce the changing name and the state twice): the accessible name changes and always starts with the
+ * visible word ("Save X to shortlist" / "Saved X, remove from shortlist", WCAG 2.5.3). A 44px target on phones, and for
  * "saved" a shape cue (the check marker on the keylined selection fill) beside the visible word,
  * never colour alone. It sits on a blue panel (`f-sign` focus ring). A polite live region announces
  * the result; a full list says so in plain text.
@@ -39,8 +40,8 @@ export function SaveButton({ id, name }: { id: string; name: string }) {
     <>
       <button
         type="button"
-        aria-pressed={saved}
-        aria-label={saved ? `Remove ${name} from shortlist` : `Save ${name} to shortlist`}
+        aria-label={saved ? `Saved ${name}, remove from shortlist` : `Save ${name} to shortlist`}
+        data-saved={saved}
         data-testid="save-button"
         className="ak-btn ak-btn-sign f-sign px-3 text-sm md:min-h-9"
         onClick={toggle}

@@ -104,6 +104,8 @@ for (const v of views) {
       await list.first().waitFor();
       await page.getByRole("button", { name: /^Save Dunwoody Village Trattoria/ }).click();
       await page.getByRole("button", { name: /^Save Perimeter Ramen Bar/ }).click();
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(400);
       await page.screenshot({ path: `${dir}/${v.name}-${scheme}-rows-saved.png` });
 
       await page.getByRole("button", { name: "Pick one for me" }).click();
@@ -124,6 +126,10 @@ for (const v of views) {
       await page.screenshot({ path: `${dir}/${v.name}-${scheme}-pick-empty.png` });
 
       const ids = [await idOf("Dunwoody Village Trattoria"), await idOf("Perimeter Ramen Bar"), await idOf("Georgetown Taqueria")];
+      await page.evaluate((i) => window.localStorage.setItem("ask-kevin:shortlist:v1", JSON.stringify(i)), [ids[0], "00000000-0000-4000-8000-0000000000aa", ids[1], ids[2]]);
+      await page.goto("/shortlist");
+      await page.getByRole("list", { name: "Saved restaurants" }).getByRole("listitem").first().waitFor();
+      await page.screenshot({ path: `${dir}/${v.name}-${scheme}-shortlist-hidden-id.png` });
       await page.evaluate((i) => window.localStorage.setItem("ask-kevin:shortlist:v1", JSON.stringify(i)), ids);
       await page.goto("/shortlist");
       await page.getByRole("list", { name: "Saved restaurants" }).getByRole("listitem").first().waitFor();

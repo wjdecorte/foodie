@@ -60,6 +60,14 @@ export function BrowseApp() {
   const pickBase = pickSortFreeQuery(state, near.coords);
   const pickSession = usePick(pickBase);
   const pickButton = useRef<HTMLButtonElement>(null);
+  // A filter change that closes an open panel must not drop focus to <body> (the focused control was in the panel).
+  const { consumeReset } = pickSession;
+  const pickPhase = pickSession.state.phase;
+  useEffect(() => {
+    if (pickPhase === "idle" && consumeReset() && (!document.activeElement || document.activeElement === document.body)) {
+      pickButton.current?.focus();
+    }
+  }, [pickPhase, consumeReset]);
   const closePick = useCallback(() => {
     pickSession.close();
     pickButton.current?.focus();
@@ -239,7 +247,7 @@ export function BrowseApp() {
           tabIndex={0}
           aria-label={selectedArea ? undefined : "Restaurants"}
           aria-labelledby={selectedArea ? areaTabId("header", selectedArea) : undefined}
-          className={`f-inset min-h-0 p-4 max-md:pb-20 md:overflow-y-auto md:p-6 ${tab === "map" ? "hidden md:block" : ""}`}
+          className={`f-inset min-h-0 p-4 max-md:pb-[calc(5rem+env(safe-area-inset-bottom,0px))] md:overflow-y-auto md:p-6 ${tab === "map" ? "hidden md:block" : ""}`}
         >
           <ResultList
             data={data}

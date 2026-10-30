@@ -86,3 +86,7 @@ The e2e fake cannot prove how the real API behaves, so check these once with a r
 - **Back to results.** Steps back in history when `document.referrer` is the browse page (filters and scroll restored by the browser), otherwise links to `/`. The href is always a browse URL; if `history.back()` goes nowhere (a link opened in a new tab) it navigates there after 400 ms.
 - **Map.** One non-interactive marker (no role, no tab stop, no selection), `gestureHandling: "cooperative"`, fixed height; same "Map unavailable" notice as browse (no key, rejected key, failed load with Try again).
 - **Reserved slots.** `data-slot="save"` (Task 19) and `data-slot="share"` (Task 20) in the header panel; they render nothing and have no width.
+
+## Shortlist and Pick one for me
+
+The signed-out shortlist is an ordered list of establishment ids in `localStorage` (`ask-kevin:shortlist:v1`), falling back to `sessionStorage` (the notice says "Saving is limited to this tab"), then memory only ("this page"). Pick one for me keeps its shown ids across Close: Pick after Close continues the same session without repeats. "Start over" appears only when every match has been shown; changing any filter also starts a new session.

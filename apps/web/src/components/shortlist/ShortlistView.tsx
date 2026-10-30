@@ -12,7 +12,7 @@ import { shortlistStore } from "@/lib/shortlist-store";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-type Focus = { kind: "move"; id: string; dir: "up" | "down" } | { kind: "remove"; index: number } | { kind: "heading" };
+type Focus = { kind: "move"; id: string; dir: "up" | "down" } | { kind: "remove"; index: number } | { kind: "heading" } | { kind: "clear" };
 
 /**
  * The shortlist page body: the saved restaurants as the same RestaurantRow panels, in saved order,
@@ -24,9 +24,11 @@ export function ShortlistView() {
   const hydrated = useHydrated();
   const ids = useShortlistIds();
   const { state, retry } = useSavedRestaurants(ids, hydrated);
+  const views = state.status === "ready" ? state.views : [];
   const [message, setMessage] = useState("");
   const [confirming, setConfirming] = useState(false);
   const emptyHeading = useRef<HTMLHeadingElement>(null);
+  const clearButton = useRef<HTMLButtonElement>(null);
   const focusNext = useRef<Focus | null>(null);
 
   // After the list re-renders (rows move in the DOM, which drops focus), put focus back where the person was.
@@ -41,18 +43,22 @@ export function ShortlistView() {
     } else if (f.kind === "remove") {
       const buttons = document.querySelectorAll<HTMLButtonElement>("[data-remove]");
       (buttons[Math.min(f.index, buttons.length - 1)] ?? emptyHeading.current)?.focus();
+    } else if (f.kind === "clear") {
+      clearButton.current?.focus();
     } else {
       emptyHeading.current?.focus();
     }
   });
 
-  const move = useCallback((id: string, name: string, dir: "up" | "down") => {
-    shortlistStore.move(id, dir);
-    const all = shortlistStore.ids();
-    const pos = all.indexOf(id) + 1;
-    setMessage(`Moved ${name} ${dir}. Now ${pos} of ${all.length}.`);
+  // Order and position are over the VISIBLE list; saved ids that are no longer candidates stay hidden
+  // (and stay in place). The header count is the total saved, hidden ids included.
+  const visibleIds = views.map((v) => v.establishment.id);
+  const move = (id: string, name: string, dir: "up" | "down") => {
+    shortlistStore.move(id, dir, visibleIds);
+    const next = shortlistStore.ids().filter((i) => visibleIds.includes(i));
+    setMessage(`Moved ${name} ${dir}. Now ${next.indexOf(id) + 1} of ${next.length}.`);
     focusNext.current = { kind: "move", id, dir };
-  }, []);
+  };
 
   const removeOne = useCallback((id: string, name: string, index: number) => {
     shortlistStore.remove(id);
@@ -61,7 +67,6 @@ export function ShortlistView() {
   }, []);
 
   const loading = !hydrated || (ids.length > 0 && state.status === "loading");
-  const views = state.status === "ready" ? state.views : [];
   const unavailable = state.status === "ready" ? state.unavailable : [];
   const showEmpty = hydrated && (ids.length === 0 || (state.status === "ready" && views.length === 0));
 
@@ -72,7 +77,7 @@ export function ShortlistView() {
         {/* Task 20: "Share" and "Sign in to sync" go here. Nothing is rendered yet. */}
         <div data-slot="share-sync" />
         {ids.length > 0 && !confirming && (
-          <button type="button" className="ak-btn ak-btn-page f-page" onClick={() => setConfirming(true)}>
+          <button ref={clearButton} type="button" className="ak-btn ak-btn-page f-page" onClick={() => setConfirming(true)}>
             Clear shortlist
           </button>
         )}
@@ -94,7 +99,11 @@ export function ShortlistView() {
             >
               Yes, clear shortlist
             </button>
-            <button type="button" autoFocus className="ak-btn ak-btn-page f-page" onClick={() => setConfirming(false)}>
+            <button type="button" autoFocus className="ak-btn ak-btn-page f-page" onClick={() => {
+                setConfirming(false);
+                focusNext.current = { kind: "clear" };
+              }}
+            >
               Keep shortlist
             </button>
           </div>

@@ -41,11 +41,11 @@ for (const scheme of ["light", "dark"] as const) {
     const id = await idOf(request, "Cumming Square Osteria");
     await presetShortlist(page, [id]);
     await page.goto("/?areas=forsyth");
-    await expect(page.getByRole("button", { name: "Remove Cumming Square Osteria from shortlist" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Saved Cumming Square Osteria, remove from shortlist" })).toHaveText("Saved");
     expect(await seriousViolations(page)).toEqual([]);
     await page.goto(`/restaurants/${id}`);
     await expect(page.getByRole("heading", { level: 1, name: "Cumming Square Osteria" })).toBeVisible();
-    await expect(page.locator('[data-slot="save"]').getByRole("button", { name: /^Remove/ })).toBeVisible();
+    await expect(page.locator('[data-slot="save"]').getByRole("button", { name: /^Saved / })).toBeVisible();
     expect(await seriousViolations(page)).toEqual([]);
   });
 }

@@ -36,13 +36,16 @@ export async function presetShortlist(page: Page, ids: string[]): Promise<void> 
   );
 }
 
-/** localStorage throws on every access, like a locked-down browser. */
-export async function blockStorage(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    Object.defineProperty(window, "localStorage", {
-      get() {
-        throw new DOMException("The operation is insecure.", "SecurityError");
-      },
-    });
-  });
+/** Storage throws on every access, like a locked-down browser. Default: both localStorage and sessionStorage. */
+export async function blockStorage(page: Page, which: "localStorage" | "both" = "both"): Promise<void> {
+  await page.addInitScript((w) => {
+    const names = w === "both" ? ["localStorage", "sessionStorage"] : ["localStorage"];
+    for (const n of names) {
+      Object.defineProperty(window, n, {
+        get() {
+          throw new DOMException("The operation is insecure.", "SecurityError");
+        },
+      });
+    }
+  }, which);
 }

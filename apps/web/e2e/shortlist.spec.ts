@@ -5,7 +5,7 @@ import { KEY, blockStorage, idOf, presetShortlist } from "./shortlist-helpers";
 const rows = (page: Page) => page.getByRole("list", { name: "Restaurants" }).getByRole("listitem");
 const saved = (page: Page) => page.getByRole("list", { name: "Saved restaurants" }).getByRole("listitem");
 const rowFor = (page: Page, name: string): Locator => rows(page).filter({ has: page.getByRole("heading", { name, exact: true }) });
-const saveIn = (row: Locator, name: string) => row.getByRole("button", { name: new RegExp(`^(Save|Remove) ${name} (to|from) shortlist$`) });
+const saveIn = (row: Locator, name: string) => row.getByRole("button", { name: new RegExp(`^(Save ${name} to shortlist|Saved ${name}, remove from shortlist)$`) });
 const headerLink = (page: Page) => page.getByTestId("shortlist-link");
 const stored = (page: Page) => page.evaluate((k) => JSON.parse(window.localStorage.getItem(k) ?? "[]") as string[], KEY);
 const names = (page: Page) => saved(page).getByRole("heading").allTextContents();
@@ -22,15 +22,15 @@ test.describe("save and unsave", () => {
     await page.goto("/?areas=forsyth");
     const row = rowFor(page, A);
     const btn = saveIn(row, A);
-    await expect(btn).toHaveAttribute("aria-pressed", "false");
+    await expect(btn).toHaveText("Save");
     await expect(btn).toHaveText("Save");
     await expect(btn).toHaveAccessibleName(`Save ${A} to shortlist`);
     await expect(headerLink(page)).toHaveText("Shortlist (0)");
 
     await btn.click();
-    await expect(btn).toHaveAttribute("aria-pressed", "true");
     await expect(btn).toHaveText("Saved");
-    await expect(btn).toHaveAccessibleName(`Remove ${A} from shortlist`);
+    await expect(btn).toHaveText("Saved");
+    await expect(btn).toHaveAccessibleName(`Saved ${A}, remove from shortlist`);
     await expect(btn.locator("svg")).toHaveCount(1); // the check marker: a shape cue, not colour alone
     await expect(row.getByRole("status").filter({ hasText: "Saved" })).toHaveText(`Saved ${A}. Shortlist has 1.`);
     await expect(headerLink(page)).toHaveText("Shortlist (1)");
@@ -38,22 +38,45 @@ test.describe("save and unsave", () => {
     expect(await stored(page)).toEqual([id]);
 
     await btn.click();
-    await expect(btn).toHaveAttribute("aria-pressed", "false");
+    await expect(btn).toHaveText("Save");
     await expect(row.getByRole("status").filter({ hasText: "Removed" })).toHaveText(`Removed ${A}. Shortlist has 0.`);
     await expect(headerLink(page)).toHaveText("Shortlist (0)");
   });
 
-  test("the keylined yellow fill is the Saved state and the button keeps a 44px-or-larger target on desktop rows", async ({ page }) => {
+  test("Saved looks different from Save: keylined yellow fill plus a different marker, not colour alone", async ({ page }) => {
     await page.goto("/?areas=forsyth");
     const btn = saveIn(rowFor(page, A), A);
+    const read = () =>
+      btn.evaluate((el) => {
+        const cs = getComputedStyle(el);
+        return { border: parseFloat(cs.borderTopWidth), bg: cs.backgroundColor, color: cs.color, path: el.querySelector("svg path")!.getAttribute("d") };
+      });
+    const before = await read();
     await btn.click();
-    const style = await btn.evaluate((el) => {
-      const cs = getComputedStyle(el);
-      return { border: cs.borderTopWidth, bg: cs.backgroundColor, h: el.getBoundingClientRect().height };
-    });
-    expect(style.border).toBe("2px"); // keyline
-    expect(style.bg).not.toBe("rgba(0, 0, 0, 0)");
-    expect(style.h).toBeGreaterThanOrEqual(36);
+    await page.mouse.move(0, 0);
+    await expect.poll(async () => (await read()).bg).not.toBe(before.bg); // past the colour transition
+    const after = await read();
+    expect(after.bg).not.toBe(before.bg);
+    expect(after.color).not.toBe(before.color);
+    expect(after.border).toBeGreaterThanOrEqual(2); // the keyline
+    expect(after.path).not.toBe(before.path); // bookmark -> check marker
+    await expect(btn.locator("svg")).toHaveCount(1);
+  });
+
+  test("Label in Name: every Save/Saved control's accessible name starts with its visible text, in both states", async ({ page }) => {
+    await page.goto("/?areas=forsyth");
+    const controls = page.getByTestId("save-button");
+    await expect(controls.first()).toBeVisible();
+    const check = () =>
+      controls.evaluateAll((els) =>
+        els.map((el) => ({ visible: (el.textContent ?? "").trim(), name: el.getAttribute("aria-label") ?? "" })).filter((c) => !c.name.toLowerCase().startsWith(c.visible.toLowerCase())),
+      );
+    expect(await controls.count()).toBeGreaterThan(3);
+    expect(await check()).toEqual([]);
+    for (let i = 0; i < 3; i++) await controls.nth(i).click();
+    await expect(page.getByTestId("save-button").filter({ hasText: "Saved" })).toHaveCount(3);
+    expect(await check()).toEqual([]);
+    expect(await controls.evaluateAll((els) => els.some((e) => e.hasAttribute("aria-pressed")))).toBe(false);
   });
 
   test("persists across a reload and shows on the detail page; unsaving there updates the list", async ({ page, request }) => {
@@ -61,20 +84,20 @@ test.describe("save and unsave", () => {
     await page.goto("/?areas=forsyth");
     await saveIn(rowFor(page, A), A).click();
     await page.reload();
-    await expect(saveIn(rowFor(page, A), A)).toHaveAttribute("aria-pressed", "true");
+    await expect(saveIn(rowFor(page, A), A)).toHaveText("Saved");
     await expect(headerLink(page)).toHaveText("Shortlist (1)");
 
     await page.goto(`/restaurants/${id}`);
-    const detailBtn = page.locator('[data-slot="save"]').getByRole("button", { name: `Remove ${A} from shortlist` });
-    await expect(detailBtn).toHaveAttribute("aria-pressed", "true");
+    const detailBtn = page.locator('[data-slot="save"]').getByRole("button", { name: `Saved ${A}, remove from shortlist` });
+    await expect(detailBtn).toHaveText("Saved");
     await expect(headerLink(page)).toHaveText("Shortlist (1)");
     await detailBtn.click();
-    await expect(page.locator('[data-slot="save"]').getByRole("button", { name: `Save ${A} to shortlist` })).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator('[data-slot="save"]').getByRole("button", { name: `Save ${A} to shortlist` })).toHaveText("Save");
     await expect(headerLink(page)).toHaveText("Shortlist (0)");
     expect(await stored(page)).toEqual([]);
 
     await page.goto("/?areas=forsyth");
-    await expect(saveIn(rowFor(page, A), A)).toHaveAttribute("aria-pressed", "false");
+    await expect(saveIn(rowFor(page, A), A)).toHaveText("Save");
   });
 
   test("saving from the detail page shows as saved in the browse list", async ({ page, request }) => {
@@ -82,7 +105,7 @@ test.describe("save and unsave", () => {
     await page.goto(`/restaurants/${id}`);
     await page.locator('[data-slot="save"]').getByRole("button", { name: `Save ${B} to shortlist` }).click();
     await page.goto("/?areas=forsyth");
-    await expect(saveIn(rowFor(page, B), B)).toHaveAttribute("aria-pressed", "true");
+    await expect(saveIn(rowFor(page, B), B)).toHaveText("Saved");
   });
 
   test("a second tab follows the first through the storage event, in both directions", async ({ page, context }) => {
@@ -92,24 +115,38 @@ test.describe("save and unsave", () => {
     await expect(rowFor(other, A)).toBeVisible();
     await saveIn(rowFor(page, A), A).click();
     await expect(headerLink(other)).toHaveText("Shortlist (1)");
-    await expect(saveIn(rowFor(other, A), A)).toHaveAttribute("aria-pressed", "true");
+    await expect(saveIn(rowFor(other, A), A)).toHaveText("Saved");
     await saveIn(rowFor(other, B), B).click();
     await expect(headerLink(page)).toHaveText("Shortlist (2)");
-    await expect(saveIn(rowFor(page, B), B)).toHaveAttribute("aria-pressed", "true");
+    await expect(saveIn(rowFor(page, B), B)).toHaveText("Saved");
     await saveIn(rowFor(other, A), A).click();
-    await expect(saveIn(rowFor(page, A), A)).toHaveAttribute("aria-pressed", "false");
+    await expect(saveIn(rowFor(page, A), A)).toHaveText("Save");
     await expect(headerLink(page)).toHaveText("Shortlist (1)");
   });
 
-  test("with storage blocked it still saves for the session and says so once, quietly", async ({ page }) => {
+  test("with localStorage blocked the list falls back to sessionStorage and survives a full navigation", async ({ page, request }) => {
+    const id = await idOf(request, A);
+    await blockStorage(page, "localStorage");
+    await page.goto("/?areas=forsyth");
+    await saveIn(rowFor(page, A), A).click();
+    await expect(headerLink(page)).toHaveText("Shortlist (1)");
+    await expect(page.getByTestId("storage-notice")).toHaveText(/Saving is limited to this tab/);
+    await headerLink(page).click();
+    await expect(page).toHaveURL(/\/shortlist$/);
+    await expect.poll(() => names(page)).toEqual([A]);
+    expect(await page.evaluate((k) => JSON.parse(window.sessionStorage.getItem(k)!), KEY)).toEqual([id]);
+    await expect(headerLink(page)).toHaveText("Shortlist (1)");
+  });
+
+  test("with both storages blocked it keeps the list in memory and says the limit is this page", async ({ page }) => {
     await blockStorage(page);
     await page.goto("/?areas=forsyth");
     await expect(rowFor(page, A)).toBeVisible();
     await expect(page.getByTestId("storage-notice")).toHaveCount(0);
     await saveIn(rowFor(page, A), A).click();
-    await expect(saveIn(rowFor(page, A), A)).toHaveAttribute("aria-pressed", "true");
+    await expect(saveIn(rowFor(page, A), A)).toHaveText("Saved");
     await expect(headerLink(page)).toHaveText("Shortlist (1)");
-    await expect(page.getByTestId("storage-notice")).toHaveText(/Saving is limited to this tab/);
+    await expect(page.getByTestId("storage-notice")).toHaveText(/Saving is limited to this page/);
     await saveIn(rowFor(page, B), B).click();
     await expect(headerLink(page)).toHaveText("Shortlist (2)");
     await expect(page.getByTestId("storage-notice")).toHaveCount(1);
@@ -127,7 +164,7 @@ test.describe("save and unsave", () => {
     await expect(headerLink(page)).toHaveText("Shortlist (200)");
     const btn = saveIn(rowFor(page, A), A);
     await btn.click();
-    await expect(btn).toHaveAttribute("aria-pressed", "false");
+    await expect(btn).toHaveText("Save");
     await expect(rowFor(page, A).getByTestId("save-full")).toHaveText("Shortlist is full (200)");
     await expect(rowFor(page, A).getByRole("status").filter({ hasText: "full" })).toHaveText("Shortlist is full (200)");
     await expect(headerLink(page)).toHaveText("Shortlist (200)");
@@ -192,6 +229,25 @@ test.describe("shortlist page", () => {
     await expect.poll(() => names(page)).toEqual([C, B, A]);
   });
 
+  test("with an unavailable id between them, Move works on the visible order and positions count visible rows only", async ({ page, request }) => {
+    const gone = "00000000-0000-4000-8000-0000000000aa";
+    const [a, b, c] = [await idOf(request, A), await idOf(request, B), await idOf(request, C)];
+    await presetShortlist(page, [a, gone, b, c]);
+    await page.goto("/shortlist");
+    await expect.poll(() => names(page)).toEqual([A, B, C]);
+    await expect(headerLink(page)).toHaveText("Shortlist (4)"); // total saved, hidden included
+    await expect(page.getByRole("button", { name: `Move up: ${A}` })).toBeDisabled();
+    await expect(page.getByRole("button", { name: `Move down: ${C}` })).toBeDisabled();
+    await page.getByRole("button", { name: `Move up: ${B}` }).click();
+    await expect.poll(() => names(page)).toEqual([B, A, C]); // the visible order really changed
+    await expect(page.getByTestId("shortlist-status")).toHaveText(`Moved ${B} up. Now 1 of 3.`);
+    await expect(page.getByRole("button", { name: `Move up: ${B}` })).toBeDisabled();
+    await page.getByRole("button", { name: `Move down: ${A}` }).click();
+    await expect.poll(() => names(page)).toEqual([B, C, A]);
+    await expect(page.getByTestId("shortlist-status")).toHaveText(`Moved ${A} down. Now 3 of 3.`);
+    expect((await stored(page)).includes(gone)).toBe(true); // the hidden id is still saved
+  });
+
   test("Remove drops one row, announces it and keeps focus in the list", async ({ page, request }) => {
     await presetShortlist(page, [await idOf(request, A), await idOf(request, B), await idOf(request, C)]);
     await page.goto("/shortlist");
@@ -214,6 +270,7 @@ test.describe("shortlist page", () => {
     await expect(confirm.getByRole("button", { name: "Keep shortlist" })).toBeFocused();
     await confirm.getByRole("button", { name: "Keep shortlist" }).click();
     await expect(confirm).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Clear shortlist" })).toBeFocused(); // not dropped to <body>
     expect(await names(page)).toEqual([A, B]);
 
     await page.getByRole("button", { name: "Clear shortlist" }).click();

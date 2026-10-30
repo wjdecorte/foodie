@@ -49,6 +49,15 @@ describe("pickReducer", () => {
   });
 });
 
+describe("Close keeps the session", () => {
+  it("Pick after Close continues the old exclude set; only startOver or reset clears it", () => {
+    let s = pickReducer(pickReducer(INITIAL_PICK, { type: "start" }), { type: "result", view: view("a") });
+    s = pickReducer(pickReducer(s, { type: "close" }), { type: "start" });
+    expect(s).toMatchObject({ phase: "loading", shown: ["a"] });
+    expect(pickQuery("areas=cobb", s.shown)).toContain("exclude=a");
+  });
+});
+
 describe("pickQuery", () => {
   it("carries the canonical filters with exclude only when something was shown", () => {
     const state = { ...EMPTY_BROWSE_STATE, filters: { areas: ["cobb" as const], priceMax: 2 as const } };

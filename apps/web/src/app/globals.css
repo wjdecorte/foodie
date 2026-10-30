@@ -20,6 +20,13 @@
     scrollbar-color: var(--ak-color-border-strong) var(--ak-color-surface-sunken);
     -webkit-text-size-adjust: 100%;
   }
+  /* Below md the browse page has a fixed bottom Pick bar (about 4.25rem plus the safe area): focus and
+     in-page scrolling stop above it, so a focused control is never hidden under it (WCAG 2.2 Focus Not Obscured). */
+  @media (max-width: 63.99rem) {
+    html {
+      scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+    }
+  }
   body {
     margin: 0;
     min-height: 100dvh;
@@ -126,11 +133,13 @@
     background: rgb(0 0 0 / 0.32);
   }
   .ak-btn-sign[aria-pressed="true"],
+  .ak-btn-sign[data-saved="true"],
   .ak-btn-sign[aria-selected="true"] {
     background: var(--ak-color-selection);
     color: var(--ak-color-on-selection);
   }
   .ak-btn-sign[aria-pressed="true"]:hover:not(:disabled),
+  .ak-btn-sign[data-saved="true"]:hover:not(:disabled),
   .ak-btn-sign[aria-selected="true"]:hover:not(:disabled) {
     background: color-mix(in srgb, var(--ak-color-selection) 88%, #fff);
   }

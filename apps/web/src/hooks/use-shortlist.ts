@@ -14,12 +14,9 @@ export function useIsSaved(id: string): boolean {
 }
 
 /** True while the one-time "Saving is limited to this tab" notice should show. */
-export function useStorageNotice(): { visible: boolean; dismiss: () => void } {
-  const visible = useSyncExternalStore(
-    shortlistStore.subscribe,
-    shortlistStore.noticePending,
-    () => false,
-  );
+export function useStorageNotice(): { visible: boolean; scope: "tab" | "page"; dismiss: () => void } {
+  const visible = useSyncExternalStore(shortlistStore.subscribe, shortlistStore.noticePending, () => false);
+  const scope = useSyncExternalStore(shortlistStore.subscribe, shortlistStore.scope, () => "tab" as const);
   const dismiss = useCallback(() => shortlistStore.dismissNotice(), []);
-  return { visible, dismiss };
+  return { visible, scope, dismiss };
 }
