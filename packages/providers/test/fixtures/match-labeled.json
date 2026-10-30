@@ -1458,5 +1458,1037 @@
    "name": "Pizza Place",
    "address": "12 Main St, Y, GA, USA"
   }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "JOE'S CRAB SHACK",
+   "address": "1010 HOLCOMB BRIDGE RD, ROSWELL, GA 30076"
+  },
+  "b": {
+   "name": "Joe's Crab Shack",
+   "address": "1010 Holcomb Bridge Rd, Roswell, GA 30076, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "THE VARSITY",
+   "address": "61 NORTH AVE NW, ATLANTA, GA 30308"
+  },
+  "b": {
+   "name": "The Varsity",
+   "address": "61 North Ave NW, Atlanta, GA 30308, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "7 BRIDGES GRILL",
+   "address": "200 BRIDGE ST, CANTON, GA 30114"
+  },
+  "b": {
+   "name": "Seven Bridges Grill",
+   "address": "200 Bridge St, Canton, GA 30114, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "TEXAS ROADHOUSE #123",
+   "address": "2200 PLEASANT HILL RD, DULUTH, GA 30096"
+  },
+  "b": {
+   "name": "Texas Roadhouse",
+   "address": "2200 Pleasant Hill Rd, Duluth, GA 30096, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": false,
+  "a": {
+   "name": "TEXAS ROADHOUSE #123",
+   "address": "2200 PLEASANT HILL RD, DULUTH, GA 30096"
+  },
+  "b": {
+   "name": "Texas Roadhouse",
+   "address": "2400 Pleasant Hill Rd, Duluth, GA 30096, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "PANDA EXPRESS #2231",
+   "address": "3500 PEACHTREE RD NE STE 4B, ATLANTA, GA 30326"
+  },
+  "b": {
+   "name": "Panda Express",
+   "address": "3500 Peachtree Rd NE, Atlanta, GA 30326, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "CHICK-FIL-A #01234",
+   "address": "1234 OLD ALABAMA RD BLDG C, ROSWELL, GA 30076"
+  },
+  "b": {
+   "name": "Chick-fil-A",
+   "address": "1234 Old Alabama Rd, Roswell, GA 30076, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": false,
+  "a": {
+   "name": "CHICK-FIL-A #01234",
+   "address": "1234 OLD ALABAMA RD, ROSWELL, GA 30076"
+  },
+  "b": {
+   "name": "Chick-fil-A",
+   "address": "1236 Old Alabama Rd, Roswell, GA 30076, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "WAFFLE HOUSE #1100",
+   "address": "5000 ATLANTA HWY, ALPHARETTA, GA 30004"
+  },
+  "b": {
+   "name": "Waffle House",
+   "address": "5000 Atlanta Highway, Alpharetta, GA 30004, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "WAFFLE HOUSE",
+   "address": "5000 ATLANTA HWY, ALPHARETTA, GA 30004"
+  },
+  "b": {
+   "name": "Waffle House",
+   "address": "5000 Atlanta Hwy, Milton, GA 30004, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "EL TORO MEXICAN RESTAURANT",
+   "address": "400 SR 400, CUMMING, GA 30040"
+  },
+  "b": {
+   "name": "El Toro Mexican Restaurant",
+   "address": "400 GA-400, Cumming, GA 30040, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "PEACHTREE PKWY DELI",
+   "address": "6000 PEACHTREE PKWY, NORCROSS, GA 30092"
+  },
+  "b": {
+   "name": "Peachtree Parkway Deli",
+   "address": "6000 Peachtree Pkwy, Peachtree Corners, GA 30092, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "PHO BANG",
+   "address": "100 BUFORD HWY, DORAVILLE, GA 30340"
+  },
+  "b": {
+   "name": "Pho Bang",
+   "address": "100 Buford Hwy, Doraville, GA 30340, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2: ambig",
+  "match": false,
+  "a": {
+   "name": "PHO",
+   "address": "100 BUFORD HWY, DORAVILLE, GA 30340"
+  },
+  "b": {
+   "name": "Pho Bang",
+   "address": "100 Buford Hwy, Doraville, GA 30340, USA"
+  },
+  "ambiguous": true
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2: single-token containment",
+  "match": false,
+  "a": {
+   "name": "THAI",
+   "address": "210 MAIN ST, WOODSTOCK, GA 30188"
+  },
+  "b": {
+   "name": "Thai Orchid",
+   "address": "210 Main St, Woodstock, GA 30188, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": false,
+  "a": {
+   "name": "BAR",
+   "address": "210 MAIN ST, WOODSTOCK, GA 30188"
+  },
+  "b": {
+   "name": "Bar Taco",
+   "address": "210 Main St, Woodstock, GA 30188, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": false,
+  "a": {
+   "name": "THAI ORCHID",
+   "address": "210 MAIN ST STE 1, WOODSTOCK, GA 30188"
+  },
+  "b": {
+   "name": "Sushi Orchid",
+   "address": "210 Main St, Woodstock, GA 30188, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "TACO MAC",
+   "address": "220 MAIN ST, WOODSTOCK, GA 30188"
+  },
+  "b": {
+   "name": "Taco Mac Sports Grill",
+   "address": "220 Main St, Woodstock, GA 30188, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": false,
+  "a": {
+   "name": "TACO",
+   "address": "220 MAIN ST, WOODSTOCK, GA 30188"
+  },
+  "b": {
+   "name": "Taco Bell",
+   "address": "220 Main St, Woodstock, GA 30188, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "SUSHI HOUSE",
+   "address": "300 CANTON HWY, CANTON, GA 30114"
+  },
+  "b": {
+   "name": "Sushi House Hibachi & Bar",
+   "address": "300 Canton Hwy, Canton, GA 30114, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": false,
+  "a": {
+   "name": "SUSHI HOUSE",
+   "address": "300 CANTON HWY, CANTON, GA 30114"
+  },
+  "b": {
+   "name": "Sushi Hana",
+   "address": "300 Canton Hwy, Canton, GA 30114, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "KRISPY KREME DOUGHNUTS",
+   "address": "700 PIEDMONT AVENUE NE, ATLANTA, GA 30308"
+  },
+  "b": {
+   "name": "Krispy Kreme",
+   "address": "700 Piedmont Ave NE, Atlanta, GA 30308, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "PIEDMONT PARK CAFE",
+   "address": "700 PIEDMONT AVE, ATLANTA, GA 30308"
+  },
+  "b": {
+   "name": "Piedmont Park Cafe",
+   "address": "700 Piedmont Avenue NE, Atlanta, GA 30308, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "PONCE CITY MARKET - KRAMER'S",
+   "address": "650 PONCE DE LEON AVE NE, ATLANTA, GA 30308"
+  },
+  "b": {
+   "name": "Kramer's Diner",
+   "address": "650 Ponce De Leon Ave NE, Atlanta, GA 30308, USA"
+  },
+  "ambiguous": true
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": false,
+  "a": {
+   "name": "PONCE CITY MARKET - KRAMER'S",
+   "address": "650 PONCE DE LEON AVE NE, ATLANTA, GA 30308"
+  },
+  "b": {
+   "name": "Botiwalla",
+   "address": "650 Ponce De Leon Ave NE, Atlanta, GA 30308, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "ATLANTA FISH MARKET",
+   "address": "265 PHARR RD NE, ATLANTA, GA 30305"
+  },
+  "b": {
+   "name": "Atlanta Fish Market",
+   "address": "265 Pharr Rd NE, Atlanta, GA 30305, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "BUCKHEAD DINER",
+   "address": "3073 PIEDMONT RD NE, ATLANTA, GA 30305"
+  },
+  "b": {
+   "name": "The Buckhead Diner",
+   "address": "3073 Piedmont Rd NE, Atlanta, GA 30305, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": false,
+  "a": {
+   "name": "BUCKHEAD DINER",
+   "address": "3073 PIEDMONT RD NE, ATLANTA, GA 30305"
+  },
+  "b": {
+   "name": "Buckhead Bagel & Deli",
+   "address": "3073 Piedmont Rd NE, Atlanta, GA 30305, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "DUNKIN #345678",
+   "address": "1000 N PRIOR PARK, CONYERS, GA 30012"
+  },
+  "b": {
+   "name": "Dunkin'",
+   "address": "1000 N Prior Park, Conyers, GA 30012, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "DUNKIN DONUTS",
+   "address": "900 GA HWY 20, CONYERS, GA 30012"
+  },
+  "b": {
+   "name": "Dunkin'",
+   "address": "900 Georgia 20, Conyers, GA 30012, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "MI CASITA TAQUERIA Y TIENDA",
+   "address": "4400 BUFORD HWY NE STE 12, CHAMBLEE, GA 30341"
+  },
+  "b": {
+   "name": "Mi Casita Taqueria",
+   "address": "4400 Buford Hwy NE, Chamblee, GA 30341, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "KHAO SAN THAI CUISINE",
+   "address": "55 CHEROKEE ST, MARIETTA, GA 30060"
+  },
+  "b": {
+   "name": "Khao San Thai",
+   "address": "55 Cherokee St, Marietta, GA 30060, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "SHIN-JEON KOREAN BBQ",
+   "address": "3600 SATELLITE BLVD, DULUTH, GA 30096"
+  },
+  "b": {
+   "name": "Shinjeon Korean BBQ",
+   "address": "3600 Satellite Blvd, Duluth, GA 30096, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": false,
+  "a": {
+   "name": "BBQ KING",
+   "address": "3600 SATELLITE BLVD, DULUTH, GA 30096"
+  },
+  "b": {
+   "name": "Honey Pig Korean BBQ",
+   "address": "3600 Satellite Blvd, Duluth, GA 30096, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "BRAVO ITALIAN KITCHEN",
+   "address": "900 OVERTON AVE NW, ATLANTA, GA 30318"
+  },
+  "b": {
+   "name": "Bravo! Italian Kitchen",
+   "address": "900 Overton Ave NW, Atlanta, GA 30318, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "BOB'S BAR AND GRILL",
+   "address": "1 MAIN ST, SMYRNA, GA 30080"
+  },
+  "b": {
+   "name": "Bob's Bar & Grill",
+   "address": "1 Main St, Smyrna, GA 30080, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2: diff zip within same city",
+  "match": true,
+  "a": {
+   "name": "BOB'S BAR AND GRILL",
+   "address": "1 MAIN ST, SMYRNA, GA 30080"
+  },
+  "b": {
+   "name": "Bob's Bar & Grill",
+   "address": "1 Main St, Smyrna, GA 30082, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2: missing zip one side",
+  "match": true,
+  "a": {
+   "name": "SUBWAY #1",
+   "address": "100 MAIN ST, ATLANTA, GA"
+  },
+  "b": {
+   "name": "Subway",
+   "address": "100 Main St, Atlanta, GA 30303, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2: no city",
+  "match": true,
+  "a": {
+   "name": "SUBWAY #1",
+   "address": "100 MAIN ST"
+  },
+  "b": {
+   "name": "Subway",
+   "address": "100 Main St, Atlanta, GA 30303, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2: diff state",
+  "match": false,
+  "a": {
+   "name": "SUBWAY",
+   "address": "100 MAIN ST, ATLANTA, GA 30303"
+  },
+  "b": {
+   "name": "Subway",
+   "address": "100 Main St, Columbus, OH 43004, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2: diff state no zip",
+  "match": false,
+  "a": {
+   "name": "SUBWAY",
+   "address": "100 MAIN ST, ATLANTA, GA"
+  },
+  "b": {
+   "name": "Subway",
+   "address": "100 Main St, Columbus, OH, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2: same city name diff state",
+  "match": false,
+  "a": {
+   "name": "SUBWAY",
+   "address": "100 MAIN ST, ROME, GA"
+  },
+  "b": {
+   "name": "Subway",
+   "address": "100 Main St, Rome, NY, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2: diff zip same city",
+  "match": true,
+  "a": {
+   "name": "PIZZA HUT",
+   "address": "100 MAIN ST, ROME, GA 30161"
+  },
+  "b": {
+   "name": "Pizza Hut",
+   "address": "100 Main St, Rome, GA 30165, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "JIMMY JOHN'S #812",
+   "address": "12 E PONCE DE LEON AVE, DECATUR, GA 30030"
+  },
+  "b": {
+   "name": "Jimmy John's",
+   "address": "12 Ponce De Leon Ave, Decatur, GA 30030, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "MCDONALD'S #5",
+   "address": "500 N MAIN ST, JONESBORO, GA 30236"
+  },
+  "b": {
+   "name": "McDonald's",
+   "address": "500 N Main St, Jonesboro, GA 30236, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "MCDONALD'S #5",
+   "address": "500 N MAIN ST, JONESBORO, GA 30236"
+  },
+  "b": {
+   "name": "McDonald's",
+   "address": "500 Main St N, Jonesboro, GA 30236, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "ST. ELMO PIZZA",
+   "address": "50 SAINT ELMO AVE, DECATUR, GA 30030"
+  },
+  "b": {
+   "name": "St Elmo Pizza",
+   "address": "50 St. Elmo Ave, Decatur, GA 30030, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "EAST WEST BISTRO",
+   "address": "1800 E WEST CONNECTOR, AUSTELL, GA 30106"
+  },
+  "b": {
+   "name": "East West Bistro",
+   "address": "1800 East West Connector, Austell, GA 30106, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2: plaza before street",
+  "match": true,
+  "a": {
+   "name": "CRAFT TAVERN & KITCHEN",
+   "address": "75 PLAZA WAY, KENNESAW, GA 30144"
+  },
+  "b": {
+   "name": "Craft Tavern",
+   "address": "Town Center Plaza, 75 Plaza Way, Kennesaw, GA 30144, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "BEE'S KNEES CAFE",
+   "address": "2100 3RD AVE, ATLANTA, GA 30315"
+  },
+  "b": {
+   "name": "Bees Knees Cafe",
+   "address": "2100 3rd Avenue, Atlanta, GA 30315, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "GOLDEN WOK",
+   "address": "1234-A HOLCOMB BRIDGE RD, ROSWELL, GA 30076"
+  },
+  "b": {
+   "name": "Golden Wok",
+   "address": "1234 Holcomb Bridge Rd, Roswell, GA 30076, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "GOLDEN WOK",
+   "address": "1234 HOLCOMB BRIDGE RD, ROSWELL, GA 30076"
+  },
+  "b": {
+   "name": "Golden Wok Chinese Restaurant",
+   "address": "1234 Holcomb Bridge Rd Suite 5, Roswell, GA 30076, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "BANH MI BOYS",
+   "address": "3 SOUTH AVE, ATLANTA, GA 30316"
+  },
+  "b": {
+   "name": "Banh Mi Boys",
+   "address": "3 South Ave, Atlanta, GA 30316, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "LA PARILLA MEXICAN RESTAURANT",
+   "address": "2150 COBB PKWY, SMYRNA, GA 30080"
+  },
+  "b": {
+   "name": "La Parrilla Mexican Restaurant",
+   "address": "2150 Cobb Pkwy SE, Smyrna, GA 30080, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": false,
+  "a": {
+   "name": "WINGSTOP #44",
+   "address": "2150 COBB PKWY, SMYRNA, GA 30080"
+  },
+  "b": {
+   "name": "Pizza Hut",
+   "address": "2150 Cobb Pkwy SE, Smyrna, GA 30080, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "FOOD HALL: CHEF A",
+   "address": "100 PEACH ST, ATLANTA, GA 30303"
+  },
+  "b": {
+   "name": "Chef A Kitchen",
+   "address": "100 Peach St, Atlanta, GA 30303, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": false,
+  "a": {
+   "name": "KITCHEN ONE",
+   "address": "100 PEACH ST, ATLANTA, GA 30303"
+  },
+  "b": {
+   "name": "Kitchen Two",
+   "address": "100 Peach St, Atlanta, GA 30303, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2: near-identical",
+  "match": false,
+  "a": {
+   "name": "ROSA'S PIZZA I",
+   "address": "100 PEACH ST, ATLANTA, GA 30303"
+  },
+  "b": {
+   "name": "Rosa's Pizza II",
+   "address": "100 Peach St, Atlanta, GA 30303, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": false,
+  "a": {
+   "name": "CAFE ONE",
+   "address": "100 PEACH ST, ATLANTA, GA 30303"
+  },
+  "b": {
+   "name": "Cafe Two",
+   "address": "100 Peach St, Atlanta, GA 30303, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "TOKYO SUSHI",
+   "address": "100 PEACH ST, ATLANTA, GA 30303"
+  },
+  "b": {
+   "name": "Tokyo Sushi & Grill",
+   "address": "100 Peach St, Atlanta, GA 30303, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "MARCO'S PIZZA",
+   "address": "100 PEACH ST, ATLANTA, GA 30303"
+  },
+  "b": {
+   "name": "Marco's Pizza",
+   "address": "100 Peach St, Atlanta, GA 30303, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": false,
+  "a": {
+   "name": "WENDY'S #1",
+   "address": "101 PEACH ST, ATLANTA, GA 30303"
+  },
+  "b": {
+   "name": "Wendy's",
+   "address": "103 Peach St, Atlanta, GA 30303, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "ZAXBY'S",
+   "address": "2000 N DRUID HILLS RD, ATLANTA, GA 30329"
+  },
+  "b": {
+   "name": "Zaxbys",
+   "address": "2000 N Druid Hills Rd NE, Atlanta, GA 30329, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "SMOKEY BONES BAR & FIRE GRILL",
+   "address": "2000 N DRUID HILLS RD, ATLANTA, GA 30329"
+  },
+  "b": {
+   "name": "Smokey Bones",
+   "address": "2000 N Druid Hills Rd NE, Atlanta, GA 30329, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "ANTICO PIZZA NAPOLETANA",
+   "address": "1093 HEMPHILL AVE NW, ATLANTA, GA 30318"
+  },
+  "b": {
+   "name": "Antico Pizza",
+   "address": "1093 Hemphill Ave NW, Atlanta, GA 30318, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "EL RANCHITO",
+   "address": "7 W MAIN ST, CARTERSVILLE, GA 30120"
+  },
+  "b": {
+   "name": "El Ranchito Mexican Grill",
+   "address": "7 W Main St, Cartersville, GA 30120, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "MOUNT VERNON GRILL",
+   "address": "400 MT VERNON HWY, SANDY SPRINGS, GA 30328"
+  },
+  "b": {
+   "name": "Mount Vernon Grill",
+   "address": "400 Mount Vernon Hwy NE, Sandy Springs, GA 30328, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "FORT MCPHERSON CAFE",
+   "address": "200 FT MCPHERSON PKWY, ATLANTA, GA 30310"
+  },
+  "b": {
+   "name": "Fort McPherson Cafe",
+   "address": "200 Fort McPherson Pkwy, Atlanta, GA 30310, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "SONIC DRIVE-IN #1",
+   "address": "11 BUFORD DR, LAWRENCEVILLE, GA 30043"
+  },
+  "b": {
+   "name": "Sonic Drive-In",
+   "address": "11 Buford Dr, Lawrenceville, GA 30043, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": false,
+  "a": {
+   "name": "JOE'S",
+   "address": "5 ELM ST, ATL, GA 30303"
+  },
+  "b": {
+   "name": "Joe's Crab Shack",
+   "address": "5 Elm St, Atl, GA 30303, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": false,
+  "a": {
+   "name": "CHINA",
+   "address": "5 ELM ST, ATL, GA 30303"
+  },
+  "b": {
+   "name": "China Garden",
+   "address": "5 Elm St, Atl, GA 30303, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": false,
+  "a": {
+   "name": "PIZZA",
+   "address": "5 ELM ST, ATL, GA 30303"
+  },
+  "b": {
+   "name": "Pizza Hut",
+   "address": "5 Elm St, Atl, GA 30303, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "MEXICAN GRILL",
+   "address": "5 ELM ST, ATL, GA 30303"
+  },
+  "b": {
+   "name": "Mexican Grill Express",
+   "address": "5 Elm St, Atl, GA 30303, USA"
+  },
+  "ambiguous": true
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": false,
+  "a": {
+   "name": "TACO",
+   "address": "5 ELM ST, ATL, GA 30303"
+  },
+  "b": {
+   "name": "Taco Mac",
+   "address": "5 Elm St, Atl, GA 30303, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "CHICK-FIL-A",
+   "address": "5 ELM ST, ATL, GA 30303"
+  },
+  "b": {
+   "name": "Chick-fil-A Express",
+   "address": "5 Elm St, Atl, GA 30303, USA"
+  },
+  "ambiguous": true
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": false,
+  "a": {
+   "name": "WAFFLE HOUSE",
+   "address": "500 N MAIN ST, ATL, GA 30303"
+  },
+  "b": {
+   "name": "Waffle House",
+   "address": "500 S Main St, Atl, GA 30303, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "WAFFLE HOUSE",
+   "address": "500 MAIN ST, ATL, GA 30303"
+  },
+  "b": {
+   "name": "Waffle House",
+   "address": "500 S Main St, Atl, GA 30303, USA"
+  },
+  "ambiguous": true
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "WAFFLE HOUSE",
+   "address": "500 E MAIN ST, ATL, GA 30303"
+  },
+  "b": {
+   "name": "Waffle House",
+   "address": "500 E Main St NE, Atl, GA 30303, USA"
+  }
+ },
+ {
+  "section": "held-out 2, added after second review",
+  "category": "held-out 2",
+  "match": true,
+  "a": {
+   "name": "WAFFLE HOUSE",
+   "address": "1200-1204 GA HWY 92, WOODSTOCK, GA 30188"
+  },
+  "b": {
+   "name": "Waffle House",
+   "address": "1202 Highway 92, Woodstock, GA 30188, USA"
+  }
  }
 ]

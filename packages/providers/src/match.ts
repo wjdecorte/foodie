@@ -12,11 +12,13 @@
  *    A whitespace-insensitive comparison (ratio >= 0.85) rescues "Mc Donalds"/"McDonalds".
  *    A name containing DBA is also tried as the text after DBA (best variant wins). A lone
  *    chain abbreviation (KFC, MCD, BK, DQ, CFA) expands to the full name.
- *    Containment: if every token of the shorter name appears in the longer (with at least one
- *    full-weight token) AND the street address matches exactly (number + street name, no
- *    city/directional conflict), nameSim is raised to at least 0.88 ("Five Guys" vs "Five Guys
- *    Burgers & Fries"). It never applies without an exact street match, so it cannot rescue
- *    same-name pairs at different addresses.
+ *    Containment: if every token of one name is paired in the other AND (that name has >= 2
+ *    full-weight tokens carrying >= 60% of the other name's weight, or it is a single known
+ *    chain brand word) AND the street address matches exactly (number + street name, no
+ *    city/state/ZIP/directional conflict), nameSim is raised to at least 0.88 ("Five Guys" vs
+ *    "Five Guys Burgers & Fries"). One generic word (THAI, TACO, PIZZA) never qualifies, so
+ *    "Thai" does not match "Thai Orchid". It never applies without an exact street match.
+ *    Number words ("Seven"/"7") and spelled-out street words (Pkwy/Parkway) are normalized.
  *  - addrSim: only the street line (first comma segment starting with a digit) is used.
  *    Units (STE/SUITE/UNIT/APT/#...) are removed; USPS street types, route spellings (GA-92,
  *    State Route 92, Highway 92), SAINT/ST, MOUNT/MT and FORT/FT are canonicalised. The street
@@ -26,10 +28,7 @@
  *    some and neither set contains the other (500 N Main vs 500 S Main), addrSim is halved;
  *    a directional missing on one side is ignored (Google often drops NE/NW). Missing
  *    address => 0.
- *  - locFactor: city and ZIP from the segments after the street. If both ZIPs exist and
- *    their first 5 digits are equal, the city is ignored (DPH mailing city vs Google locality).
- *    Both ZIPs present and different => 0.6; no ZIP comparison but both cities present and
- *    different => 0.7; anything missing on one side is lenient (1).
+ *  - locFactor: see the table above locationFactor (state, ZIP, city).
  *  - distFactor: 1 unless BOTH sides have lat/lng. Up to 300 m apart: 1; then it falls
  *    linearly to 0.3 at 1.5 km and stays there.
  *
@@ -57,8 +56,11 @@ const NEAR_M = 300;
 const FAR_M = 1500;
 const FAR_FACTOR = 0.3;
 const ZIP_MISMATCH_FACTOR = 0.6;
+const ZIP_ONLY_MISMATCH_FACTOR = 0.9;
+const STATE_MISMATCH_FACTOR = 0.5;
 const CITY_MISMATCH_FACTOR = 0.7;
 const CONTAINED_NAME_SIM = 0.88;
+const CONTAIN_COVERAGE = 0.6;
 
 const NAME_STOP = new Set(["the", "and", "n", "of", "at", "llc", "inc", "corp", "co", "ltd", "lp", "llp", "dba", "company"]);
 const NAME_LOW = new Set([
@@ -80,7 +82,40 @@ const NAME_LOW = new Set([
   "coffee",
   "deli",
   "donuts",
+  "burgers",
+  "fries",
+  "wings",
+  "chicken",
+  "sandwiches",
+  "famous",
 ]);
+
+/**
+ * Distinctive single-word chain names. Only for these may a one-token name count as "contained"
+ * in a longer one ("Bojangles" in "Bojangles Famous Chicken 'n Biscuits"); generic one-word
+ * names (THAI, TACO, PIZZA, CHINA) never do, as they would match any "Thai Orchid" or "Taco
+ * Bell" at the same address.
+ */
+const BRAND_WORDS = new Set([
+  "bojangles", "zaxbys", "mcdonalds", "wendys", "starbucks", "chipotle", "subway", "dunkin",
+  "popeyes", "arbys", "wingstop", "sonic", "applebees", "dennys", "ihop", "cookout", "kroger", "publix",
+]);
+/** Number words in business names ("Seven Bridges" == "7 Bridges"). */
+const NUMBER_WORDS: Record<string, string> = {
+  one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10",
+  first: "1st", second: "2nd", third: "3rd", fourth: "4th", fifth: "5th", sixth: "6th", seventh: "7th",
+  eighth: "8th", ninth: "9th", tenth: "10th",
+};
+const ROMAN: Record<string, string> = { i: "1", ii: "2", iii: "3", iv: "4", v: "5", vi: "6", vii: "7", viii: "8", ix: "9", x: "10" };
+/**
+ * Street words spelled out in names ("PEACHTREE PKWY DELI" == "Peachtree Parkway Deli"). "st" is
+ * deliberately absent: in names it usually means Saint.
+ * A trailing roman numeral (I..X) on a name of 3+ words becomes a digit so numbered siblings at
+ * one address ("ROSA'S PIZZA I" vs "II") stay distinct.
+ */
+const NAME_STREET_WORDS: Record<string, string> = {
+  pkwy: "parkway", hwy: "highway", ave: "avenue", blvd: "boulevard", rd: "road",
+};
 
 const STREET_TYPES: Record<string, string> = {
   street: "st", st: "st", str: "st",
@@ -147,6 +182,9 @@ function tokensOf(raw: string): Token[] {
   let words = kept.length > 0 ? kept : base;
   const alias = words.length === 1 ? NAME_ALIASES[words[0]!] : undefined;
   if (alias) words = alias;
+  words = words.map((t) => NUMBER_WORDS[t] ?? NAME_STREET_WORDS[t] ?? t);
+  const last = words.length >= 3 ? ROMAN[words[words.length - 1]!] : undefined;
+  if (last) words[words.length - 1] = last; // "ROSA'S PIZZA II" is not "ROSA'S PIZZA I"
   return words.map((t) => ({ text: t, weight: NAME_LOW.has(t) ? 0.3 : 1 }));
 }
 
@@ -175,7 +213,7 @@ function levRatio(a: string, b: string): number {
 
 interface Pairing {
   dice: number;
-  /** Every token of the shorter side is paired, and at least one of them is a full-weight token. */
+  /** One side is wholly contained in the other under the strict containment rule. */
   contained: boolean;
 }
 
@@ -203,9 +241,15 @@ function pairTokens(a: Token[], b: Token[]): Pairing {
     usedB.add(p.j);
     credit += (p.sim * (a[p.i]!.weight + b[p.j]!.weight)) / 2;
   }
-  const full = (t: Token[], used: Set<number>) => t.some((x, i) => used.has(i) && x.weight === 1);
-  const contained =
-    (usedA.size === a.length && full(a, usedA)) || (usedB.size === b.length && full(b, usedB));
+  // Containment: every token of one side is paired and (a) it has >= 2 full-weight tokens that
+  // carry >= 60% of the other side's total weight, or (b) it is a single known brand word.
+  const qualifies = (x: Token[], used: Set<number>, y: Token[]) => {
+    if (used.size !== x.length) return false;
+    const fullW = x.filter((t) => t.weight === 1).length;
+    if (fullW >= 2 && fullW / sum(y) >= CONTAIN_COVERAGE) return true;
+    return x.length === 1 && BRAND_WORDS.has(x[0]!.text);
+  };
+  const contained = qualifies(a, usedA, b) || qualifies(b, usedB, a);
   return { dice: Math.min(1, (2 * credit) / total), contained };
 }
 
@@ -218,7 +262,8 @@ function nameSimilarity(a: string, b: string): { sim: number; contained: boolean
       const core = (t: Token[]) => t.filter((x) => x.weight === 1).map((x) => x.text).join("");
       const ja = core(ta) || ta.map((x) => x.text).join("");
       const jb = core(tb) || tb.map((x) => x.text).join("");
-      const joined = levRatio(ja, jb);
+      // Digits must agree: "pizza1" vs "pizza2" is two places, not a typo.
+      const joined = ja.replace(/\D/g, "") === jb.replace(/\D/g, "") ? levRatio(ja, jb) : 0;
       sim = Math.max(sim, p.dice, joined >= JOINED_MIN ? joined : 0);
       contained ||= p.contained;
     }
@@ -228,10 +273,13 @@ function nameSimilarity(a: string, b: string): { sim: number; contained: boolean
 
 interface Street {
   numbers: string[];
+  /** Inclusive [lo, hi] when the number is a range such as 1200-1204. */
+  range: [number, number] | null;
   tokens: Token[];
   dirs: Set<string>;
   city: string;
   zip: string;
+  state: string;
 }
 
 const STATE_OR_COUNTRY = /^(?:[a-z]{2}(?:\s+\d{5}(?:-\d{4})?)?|usa|united states(?: of america)?|\d{5}(?:-\d{4})?)$/i;
@@ -251,6 +299,8 @@ function parseStreet(raw: string): Street | null {
   const seg = segments[at]!;
   const rest = segments.slice(at + 1);
   const zip = rest.map((s) => /\b(\d{5})(?:-\d{4})?\b/.exec(s)?.[1]).find(Boolean) ?? "";
+  const state =
+    rest.map((s) => /^([A-Za-z]{2})(?:\s+\d{5}(?:-\d{4})?)?$/.exec(s)?.[1]).find(Boolean)?.toUpperCase() ?? "";
   const cityRaw =
     rest.find((s) => !STATE_OR_COUNTRY.test(s) && !/^(?:ste|suite|unit|apt|bldg|#)/i.test(s) && !/^\d/.test(s)) ?? "";
   const text = clean(seg)
@@ -284,12 +334,15 @@ function parseStreet(raw: string): Street | null {
   const dirs = new Set<string>();
   if (tokens.some((t) => t.weight === 1)) dirTokens.forEach((d) => dirs.add(d));
   else dirTokens.forEach((d) => tokens.push({ text: d, weight: 1 }));
-  return { numbers, tokens, dirs, city: canonCity(cityRaw), zip };
+  const range: [number, number] | null =
+    numbers.length === 2 ? [Math.min(Number(numbers[0]), Number(numbers[1])), Math.max(Number(numbers[0]), Number(numbers[1]))] : null;
+  return { numbers, range, tokens, dirs, city: canonCity(cityRaw), zip, state };
 }
 
 function addressSimilarity(sa: Street | null, sb: Street | null): number {
   if (!sa || !sb) return 0;
-  if (!sa.numbers.some((n) => sb.numbers.includes(n))) return 0;
+  const inRange = (r: Street, other: Street) => r.range !== null && other.numbers.some((n) => Number(n) >= r.range![0] && Number(n) <= r.range![1]);
+  if (!sa.numbers.some((n) => sb.numbers.includes(n)) && !inRange(sa, sb) && !inRange(sb, sa)) return 0;
   if (sa.tokens.length === 0 || sb.tokens.length === 0) return 0;
   let sim = pairTokens(sa.tokens, sb.tokens).dice;
   const subset = (x: Set<string>, y: Set<string>) => [...x].every((d) => y.has(d));
@@ -297,11 +350,26 @@ function addressSimilarity(sa: Street | null, sb: Street | null): number {
   return sim;
 }
 
+/**
+ * Location table (each side's state/ZIP/city come from the segments after the street; anything
+ * missing on either side means "no information" and stays lenient):
+ *
+ *   both states present and different                         x0.5  (Rome GA vs Rome NY)
+ *   both ZIPs present, same first 5 digits                    x1    (city difference ignored)
+ *   both ZIPs present and different, same city or city missing x0.9  (Smyrna 30080 vs 30082)
+ *   both ZIPs present and different, cities differ            x0.6
+ *   no ZIP comparison, both cities present and different      x0.7
+ *   otherwise                                                 x1
+ */
 function locationFactor(sa: Street | null, sb: Street | null): number {
   if (!sa || !sb) return 1;
-  if (sa.zip && sb.zip) return sa.zip === sb.zip ? 1 : ZIP_MISMATCH_FACTOR;
-  if (sa.city && sb.city && sa.city !== sb.city) return CITY_MISMATCH_FACTOR;
-  return 1;
+  if (sa.state && sb.state && sa.state !== sb.state) return STATE_MISMATCH_FACTOR;
+  const citiesDiffer = sa.city !== "" && sb.city !== "" && sa.city !== sb.city;
+  if (sa.zip && sb.zip) {
+    if (sa.zip === sb.zip) return 1;
+    return citiesDiffer ? ZIP_MISMATCH_FACTOR : ZIP_ONLY_MISMATCH_FACTOR;
+  }
+  return citiesDiffer ? CITY_MISMATCH_FACTOR : 1;
 }
 
 function haversineM(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {

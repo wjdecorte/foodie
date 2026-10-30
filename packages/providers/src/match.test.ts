@@ -33,7 +33,8 @@ function evaluate(set: Pair[]) {
   return { precision: tp / (tp + fp), recall: tp / (tp + fn), misses: misses.join("\n") };
 }
 const original = pairs.filter((p) => !p.section);
-const heldOut = pairs.filter((p) => p.section);
+const heldOut = pairs.filter((p) => p.section === "held-out, added after review");
+const heldOut2 = pairs.filter((p) => p.section === "held-out 2, added after second review");
 
 describe("labeled set", () => {
   it("has at least 40 original pairs of both labels, plus the held-out section", () => {
@@ -51,6 +52,13 @@ describe("labeled set", () => {
 
   it("held-out pairs (independent reviewer): precision >= 0.98 and recall >= 0.85", () => {
     const r = evaluate(heldOut);
+    expect(r.precision, r.misses).toBeGreaterThanOrEqual(0.98);
+    expect(r.recall, r.misses).toBeGreaterThanOrEqual(0.85);
+  });
+
+  it("second held-out set: precision >= 0.98 and recall >= 0.85", () => {
+    expect(heldOut2.length).toBeGreaterThanOrEqual(60);
+    const r = evaluate(heldOut2);
     expect(r.precision, r.misses).toBeGreaterThanOrEqual(0.98);
     expect(r.recall, r.misses).toBeGreaterThanOrEqual(0.85);
   });
@@ -102,6 +110,44 @@ describe("structural rules", () => {
     expect(matchScore(dph("FIVE GUYS BURGERS & FRIES", "900 MOUNT VERNON HWY NE, ATLANTA, GA"), g)).toBeGreaterThanOrEqual(0.9);
     expect(matchScore(dph("FIVE GUYS BURGERS & FRIES", "910 MOUNT VERNON HWY NE, ATLANTA, GA"), g)).toBeLessThan(0.6);
     expect(matchScore(dph("FIVE GUYS BURGERS & FRIES", "900 PEACHTREE ST NE, ATLANTA, GA"), g)).toBeLessThan(0.6);
+  });
+
+  it("a single generic word is never 'contained' in a longer name at the same address", () => {
+    const at = (n: string, g: string) =>
+      matchScore({ name: n, address: "210 MAIN ST, WOODSTOCK, GA 30188" }, { name: g, address: "210 Main St, Woodstock, GA 30188, USA" });
+    expect(at("THAI", "Thai Orchid")).toBeLessThan(MATCH_THRESHOLD);
+    expect(at("TACO", "Taco Bell")).toBeLessThan(MATCH_THRESHOLD);
+    expect(at("PIZZA", "Pizza Hut")).toBeLessThan(MATCH_THRESHOLD);
+    expect(at("CHINA", "China Garden")).toBeLessThan(MATCH_THRESHOLD);
+    expect(at("TACO", "Taco Mac")).toBeLessThan(MATCH_THRESHOLD);
+    // but a known chain brand word is, and two-word names with >= 60% coverage are
+    expect(at("BOJANGLES FAMOUS CHICKEN N BISCUITS", "Bojangles")).toBeGreaterThanOrEqual(MATCH_THRESHOLD);
+    expect(at("ZAXBYS #411", "Zaxby's Chicken Fingers & Buffalo Wings")).toBeGreaterThanOrEqual(MATCH_THRESHOLD);
+    expect(at("FIVE GUYS BURGERS & FRIES", "Five Guys")).toBeGreaterThanOrEqual(MATCH_THRESHOLD);
+    expect(at("TOKYO SUSHI", "Tokyo Sushi & Grill")).toBeGreaterThanOrEqual(MATCH_THRESHOLD);
+  });
+
+  it("state, ZIP and city table", () => {
+    const at = (a: string, b: string) => matchScore({ name: "SUBWAY", address: a }, { name: "Subway", address: b });
+    expect(at("100 MAIN ST, ROME, GA", "100 Main St, Rome, NY, USA")).toBeLessThan(MATCH_THRESHOLD);
+    expect(at("100 MAIN ST, ATLANTA, GA 30303", "100 Main St, Columbus, OH 43004, USA")).toBeLessThan(0.6);
+    // same city, different ZIP: still a confident match
+    expect(at("100 MAIN ST, ROME, GA 30161", "100 Main St, Rome, GA 30165, USA")).toBeGreaterThanOrEqual(0.9);
+    expect(at("1 MAIN ST, SMYRNA, GA 30080", "1 Main St, Smyrna, GA 30082, USA")).toBeGreaterThanOrEqual(0.9);
+    // different ZIP and city: review band at best
+    expect(at("100 MAIN ST, ATLANTA, GA 30303", "100 Main St, Marietta, GA 30060, USA")).toBeCloseTo(0.6, 5);
+    // missing information stays lenient
+    expect(at("100 MAIN ST, ATLANTA, GA", "100 Main St, Atlanta, GA 30303, USA")).toBeGreaterThanOrEqual(0.95);
+    expect(at("100 MAIN ST", "100 Main St, Atlanta, GA 30303, USA")).toBeGreaterThanOrEqual(0.95);
+  });
+
+  it("normalizes number words, spelled-out street words, ranges and trailing numerals", () => {
+    const at = "200 BRIDGE ST, CANTON, GA 30114";
+    const g = "200 Bridge St, Canton, GA 30114, USA";
+    expect(matchScore({ name: "7 BRIDGES GRILL", address: at }, { name: "Seven Bridges Grill", address: g })).toBeGreaterThanOrEqual(0.95);
+    expect(matchScore({ name: "PEACHTREE PKWY DELI", address: at }, { name: "Peachtree Parkway Deli", address: g })).toBeGreaterThanOrEqual(0.95);
+    expect(matchScore({ name: "ROSA'S PIZZA I", address: at }, { name: "Rosa's Pizza II", address: g })).toBeLessThan(MATCH_THRESHOLD);
+    expect(matchScore({ name: "X", address: "1200-1204 HWY 92, A, GA" }, { name: "X", address: "1202 Highway 92, A, GA" })).toBeGreaterThanOrEqual(0.95);
   });
 
   it("a generic-only name is not 'contained'", () => {
