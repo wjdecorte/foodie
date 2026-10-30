@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { darkColors, focusRingFor, focusSurfaces, lightColors, type ColorRole } from "./tokens.ts";
+import { borderWidth, darkColors, fillKeyline, focusRingFor, gradeShapes, markers, focusSurfaces, lightColors, type ColorRole } from "./tokens.ts";
 import { composite, contrastRatio } from "./testing/contrast.ts";
 
 /**
@@ -70,6 +70,7 @@ export const PAIRS: Pair[] = [
   ...withOverlays(text("onGuide", "guide")),
   ...withOverlays(text("onActionPrimary", "actionPrimary")),
   ...withOverlays(text("onSelection", "selection")),
+  ...SURFACES.flatMap((s) => withOverlays(text("link", s))),
 ];
 
 /** Roles that deliberately have no contrast row, with the reason. */
@@ -84,28 +85,32 @@ export const NO_PAIR: Partial<Record<ColorRole, string>> = {
  * non-colour cue. Typed so a silent gap is impossible: the test below lists every
  * fill/surface/theme combination under 3:1 and demands an entry here.
  */
+export type Cue =
+  | { kind: "gradeShape"; shape: keyof typeof gradeShapes }
+  | { kind: "marker"; marker: keyof typeof markers };
 export interface NonColorCue {
   reason: string;
-  cue: string;
+  /** Typed reference to a real shape/marker token; resolved by a test. Keyline (fillKeyline) applies to all. */
+  cue: Cue;
 }
 export const FILLS = ["selection", "warn", "error", "success", "info", "gradeA", "gradeB", "gradeC", "gradeF", "gradeNone"] as const;
 type Fill = (typeof FILLS)[number];
 export const NON_COLOR_CUE: Partial<Record<Fill, NonColorCue>> = {
   selection: {
-    reason: "yellow selection fill is 1.2-1.9:1 against light page surfaces",
-    cue: "2px borderStrong keyline (>=3:1 on every surface) plus a check marker on the selected row",
+    reason: "yellow selection fill is under 3:1 against light page surfaces; cue is the check marker plus the fillKeyline",
+    cue: { kind: "marker", marker: "selection" },
   },
   warn: {
-    reason: "reflective yellow is under 3:1 against light page surfaces",
-    cue: "2px borderStrong keyline plus a warning-diamond icon and text label",
+    reason: "reflective yellow is under 3:1 against light page surfaces; cue is the warning-triangle marker plus the fillKeyline",
+    cue: { kind: "marker", marker: "warn" },
   },
   gradeF: {
-    reason: "yellow F badge is under 3:1 against light page surfaces",
-    cue: "2px borderStrong keyline, warning-diamond shape, letter F and number",
+    reason: "yellow F badge is under 3:1 against light page surfaces; cue is the warning-diamond shape (plus letter, number, fillKeyline)",
+    cue: { kind: "gradeShape", shape: "F" },
   },
   gradeNone: {
-    reason: "neutral no-inspection badge is a pale/low-contrast fill",
-    cue: "2px borderStrong keyline, dashed-circle shape and the words 'No inspection'",
+    reason: "neutral no-inspection badge is a pale/low-contrast fill; cue is the dashed-circle shape (plus fillKeyline)",
+    cue: { kind: "gradeShape", shape: "none" },
   },
 };
 
@@ -185,10 +190,37 @@ describe("boundaries: sub-3:1 fills need a declared non-colour cue", () => {
     const stale = Object.keys(NON_COLOR_CUE).filter((f) => !(f in under));
     expect(stale).toEqual([]);
   });
-  it("the keyline that provides the boundary is >=3:1 on every surface", () => {
-    for (const s of pageSurfaces) {
-      expect(PAIRS.some((p) => p.fg === "borderStrong" && p.bg === s && p.kind === "ui")).toBe(true);
+  it("every NON_COLOR_CUE cue resolves to an existing shape/marker token", () => {
+    for (const [fill, entry] of Object.entries(NON_COLOR_CUE)) {
+      expect(entry, `${fill} has no cue`).toBeDefined();
+      const { cue } = entry;
+      const exists =
+        cue.kind === "gradeShape" ? cue.shape in gradeShapes : cue.kind === "marker" ? cue.marker in markers : false;
+      expect(exists, `${fill}: cue ${JSON.stringify(cue)} does not exist in tokens`).toBe(true);
     }
+  });
+  it("fillKeyline is a real role, >= 2px, matching the keyline border width, with 3:1 rows on every surface in both themes", () => {
+    const roles = Object.keys(lightColors);
+    expect(roles, `fillKeyline.color "${fillKeyline.color}" is not a role`).toContain(fillKeyline.color);
+    expect(borderWidth[fillKeyline.width]).toBeGreaterThanOrEqual(2);
+    expect(borderWidth[fillKeyline.width]).toBe(borderWidth.keyline);
+    for (const s of pageSurfaces) {
+      const row = PAIRS.find((p) => p.fg === fillKeyline.color && p.bg === s && p.kind === "ui" && !p.overlay);
+      expect(row, `no ui (3:1) PAIRS row for fillKeyline.color ${fillKeyline.color} on ${s}`).toBeDefined();
+    }
+    // Rows pass in both themes (checked by the main table); re-assert explicitly for a readable message.
+    for (const [name, colors] of Object.entries(themes))
+      for (const s of pageSurfaces) {
+        const r = contrastRatio(colors[fillKeyline.color], colors[s]);
+        expect(r, `[${name}] fillKeyline ${fillKeyline.color} on ${s}: ${r.toFixed(2)}:1 < 3:1`).toBeGreaterThanOrEqual(3);
+      }
+  });
+  it("fillKeyline.onSign is a real role with a passing PAIRS row", () => {
+    expect(Object.keys(lightColors)).toContain(fillKeyline.onSign);
+    const row = PAIRS.find((p) => p.fg === fillKeyline.onSign && p.kind === "ui" && !p.overlay);
+    expect(row, `no ui PAIRS row for fillKeyline.onSign ${fillKeyline.onSign}`).toBeDefined();
+    for (const colors of Object.values(themes))
+      expect(contrastRatio(colors[fillKeyline.onSign], colors[row!.bg])).toBeGreaterThanOrEqual(3);
   });
 });
 

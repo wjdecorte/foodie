@@ -26,7 +26,7 @@ Every foreground/background pair is a row in the `PAIRS` table in `src/contrast.
 
 **Focus-ring rule (Task 15):** use `focusRing` (`--ak-color-focus-ring`) on page surfaces and inputs ONLY; use `focusRingOnSign` (`--ak-color-focus-ring-on-sign`) on guide, panel and primary-action backgrounds ONLY. No single colour reaches 3:1 on both a near-white page and a saturated sign in light theme. The map is `focusRingFor` / `focusSurfaces` in `tokens.ts`.
 
-**Boundary rule:** selected rows, warn banners and ALL grade badges carry a 2px keyline (`borderStrong` on the page, `panelKeyline` on panel rows) plus a shape/marker cue (`gradeShapes`). Links are always underlined (`.ak-link`, `linkUnderline`).
+**Boundary rule:** selected rows, warn banners and ALL grade badges carry a 2px keyline (`borderStrong` on the page, `panelKeyline` on panel rows) plus a shape/marker cue: `gradeShapes` for grades, `markers` (selection = check, warn = warning-triangle; TS-only, drawn by the component layer) for other states. Links are always underlined (`.ak-link`, `linkUnderline`).
 
 ## Tailwind notes
 

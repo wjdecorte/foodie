@@ -3,6 +3,7 @@ import {
   breakpoints,
   fontFamily,
   gradeShapes,
+  markers,
   linkUnderline,
   fontImports,
   fontWeight,
@@ -114,5 +115,11 @@ describe("grade shapes", () => {
   it("defines link underline tokens", () => {
     expect(linkUnderline.thickness).toBeGreaterThan(0);
     expect(linkUnderline.offset).toBeGreaterThan(0);
+  });
+});
+
+describe("markers", () => {
+  it("names the non-colour markers for selection and warn", () => {
+    expect(markers).toEqual({ selection: "check", warn: "warning-triangle" });
   });
 });

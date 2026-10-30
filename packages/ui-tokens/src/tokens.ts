@@ -21,7 +21,7 @@ export const lightColors = {
   inputSurface: "#FFFFFF",
   inputBorder: "#5F6E68",
   placeholder: "#58665F",
-  link: "#0B5EA8",
+  link: "#0A56A0",
   guide: "#006B3F",
   onGuide: "#FFFFFF",
   panel: "#0B5EA8",
@@ -134,6 +134,17 @@ export const focusSurfaces = {
  */
 export const fillKeyline = { color: "borderStrong", onSign: "panelKeyline", width: "keyline" } as const;
 
+/**
+ * Non-colour marker treatments for states that are not grades. TS-only: the
+ * component layer draws them (they are not emitted as CSS). A state whose fill is
+ * under 3:1 against the page must reference one of these (or a `gradeShapes` entry)
+ * in the contrast test's NON_COLOR_CUE table.
+ */
+export const markers = {
+  selection: "check",
+  warn: "warning-triangle",
+} as const;
+
 /** Links are always underlined (colour is never the only cue). Thickness px, offset em. */
 export const linkUnderline = { thickness: 1, offset: 0.2 } as const;
 
@@ -226,6 +237,7 @@ export const tokens = {
   focusRingFor,
   focusSurfaces,
   fillKeyline,
+  markers,
   linkUnderline,
   fontFamily,
   fontImports,
