@@ -10,36 +10,30 @@ export function detailTitle(name: string | null | undefined): string {
   return n ? `${n} – ${APP_NAME}` : DETAIL_TITLE_FALLBACK;
 }
 
-/**
- * ISO date (YYYY-MM-DD, UTC) of `now` minus 24 calendar months, day clamped. The same rule the
- * health average uses (packages/core `summarizeHealth`); a unit test pins the two together.
- */
-export function windowCutoff(now: Date): string {
-  const target = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 24, 1));
-  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
-  target.setUTCDate(Math.min(now.getUTCDate(), lastDay));
-  return target.toISOString().slice(0, 10);
-}
-
 export interface InspectionRow {
   id: string;
   /** YYYY-MM-DD as stored. */
   date: string;
   score: number;
   grade: Grade;
-  /** Older than the 24-month window the average uses (listed, but not part of the average). */
-  outsideWindow: boolean;
+  /** Not part of the API's average: older than the 24-month window, or beyond the 5 most recent. */
+  notInAverage: boolean;
 }
 
-/** All inspections, in the order the API gave them (newest first), with each one's grade and window flag. */
-export function inspectionRows(inspections: readonly Inspection[], now: Date): InspectionRow[] {
-  const cutoff = windowCutoff(now);
-  return inspections.map((i) => ({
+/**
+ * All inspections newest first, each with its grade and whether the average used it. No client clock and no
+ * date maths: the API's `health.count` is how many of the newest inspections it averaged, so the first
+ * `count` rows are in the average and the rest are not. The API already sorts newest first; the stable
+ * date sort here only guards that assumption (equal dates keep the API's order, as core does).
+ */
+export function inspectionRows(inspections: readonly Inspection[], healthCount: number): InspectionRow[] {
+  const sorted = [...inspections].sort((a, b) => (a.inspectedOn < b.inspectedOn ? 1 : a.inspectedOn > b.inspectedOn ? -1 : 0));
+  return sorted.map((i, index) => ({
     id: i.id,
     date: i.inspectedOn,
     score: i.score,
     grade: gradeFor(i.score),
-    outsideWindow: i.inspectedOn < cutoff,
+    notInAverage: index >= healthCount,
   }));
 }
 

@@ -17,6 +17,8 @@ import { GoogleBlock } from "./GoogleBlock";
 
 const NOT_FOUND_TITLE = "Restaurant not found";
 
+// The title is set by hand: the restaurant is fetched in the browser, so there is no server-side generateMetadata
+// that could know the name. The static metadata ("Restaurant – Ask Kevin") covers the loading state.
 function useDocumentTitle(title: string) {
   useEffect(() => {
     document.title = title;
@@ -61,21 +63,20 @@ function Loaded({ data }: { data: DetailResponse }) {
   const cuisines = google?.cuisines ?? [];
   const mapsUrl = ratingState(item.google).url;
   const marker = viewsToMarkers([item])[0];
-  const rows = inspectionRows(inspections, new Date());
+  const rows = inspectionRows(inspections, item.health.count);
 
   return (
     <div data-testid="detail-content" className="flex flex-col gap-5">
-      <div data-testid="detail-head" data-block="head" className="ak-row flex flex-col items-start gap-3 p-5">
+      <div data-testid="detail-head" data-block="head" className="ak-row flex min-h-[15.5rem] flex-col items-start gap-3 p-5 md:min-h-[11.9rem]">
         <div className="flex w-full items-start justify-between gap-4">
-          {/* Two lines reserved below md, one from md up (like the result rows), so the blocks below do not move for a name that wraps. */}
-          <h1 className="min-h-[2lh] min-w-0 text-2xl font-bold leading-tight [overflow-wrap:anywhere] md:min-h-[1lh]">{e.name}</h1>
+          <h1 className="min-w-0 text-2xl font-bold leading-tight [overflow-wrap:anywhere]">{e.name}</h1>
           {/* Tasks 19 and 20: the Save and Share controls go here (44px boxes). Nothing is rendered yet and the slots have no width. */}
           <div className="flex shrink-0 items-start">
             <div data-slot="save" />
             <div data-slot="share" />
           </div>
         </div>
-        <div className="flex min-h-8 flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {cuisines.length > 0 && (
             <p className="flex flex-wrap gap-1.5">
               <span className="sr-only">Cuisine: </span>
@@ -94,21 +95,24 @@ function Loaded({ data }: { data: DetailResponse }) {
         <address data-testid="address" className="text-sm not-italic">
           {e.address}, {e.city}
         </address>
-        {mapsUrl && (
+        {/* The row is always there (a missing Google URL leaves it empty), so the panel keeps its height. */}
+        <div className="min-h-6 max-sm:min-h-11">
+          {mapsUrl && (
           <a
-            href={mapsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="f-sign inline-flex min-h-6 items-center gap-1 font-semibold text-on-panel max-sm:min-h-11"
-          >
-            Open in Google Maps
-            <ExternalLinkIcon className="size-3.5" />
-            <span className="sr-only"> (opens in a new tab)</span>
-          </a>
-        )}
+              href={mapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="f-sign inline-flex min-h-6 items-center gap-1 font-semibold text-on-panel max-sm:min-h-11"
+            >
+              Open in Google Maps
+              <ExternalLinkIcon className="size-3.5" />
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          )}
+        </div>
       </div>
 
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="grid gap-5 md:grid-cols-2 md:items-start">
         <HealthBlock health={item.health} sourceUrl={sourceUrl} />
         <GoogleBlock google={item.google} restaurant={e.name} />
       </div>

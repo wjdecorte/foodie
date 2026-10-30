@@ -1,5 +1,5 @@
 import { seriousViolations } from "./axe";
-import type { APIRequestContext, Locator, Page } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
 import { fakeRatingFor } from "@askkevin/api/e2e-support";
 import { SEED, averageOf, gradeOf, priceOf, type SeedRestaurant } from "./seed-data";
 import { expect, test } from "./fixtures";
@@ -46,20 +46,6 @@ const google = (page: Page) => page.getByTestId("detail-google");
 const history = (page: Page) => page.getByTestId("detail-history");
 const table = (page: Page) => page.getByRole("table", { name: /^Inspection history/ });
 const tableRows = (page: Page) => table(page).locator("tbody tr");
-
-/** Height once styles have applied and the box is stable. */
-async function settledHeight(loc: Locator, atLeast = 40): Promise<number> {
-  let h = 0;
-  await expect
-    .poll(async () => {
-      const next = await loc.first().evaluate((el) => el.getBoundingClientRect().height);
-      const stable = next === h;
-      h = next;
-      return stable && next >= atLeast;
-    })
-    .toBe(true);
-  return h;
-}
 
 /** Rewrites the detail response (and leaves the list API alone). */
 async function patchDetail(page: Page, id: string, // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the patched body is an arbitrary API payload
@@ -153,7 +139,7 @@ test.describe("detail page (desktop)", () => {
     const old = tableRows(page).filter({ has: page.getByTestId("outside-window") });
     await expect(old).toHaveCount(2);
     await expect(old.nth(0)).toContainText("2021-03-02");
-    await expect(old.nth(0)).toContainText(/outside the average window/i);
+    await expect(old.nth(0)).toContainText(/Not in the average/);
     await expect(old.nth(0).locator("td").first()).toHaveText("77");
     await expect(old.nth(1)).toContainText("2019-11-20");
     await expect(old.nth(1).locator("svg[data-grade-shape]")).toHaveAttribute("data-grade-shape", "warning-diamond");
@@ -444,12 +430,33 @@ test.describe("location map: no key", () => {
     await expect(notice).toContainText("no Google Maps key");
     await expect(page.getByTestId("detail-map").getByRole("button")).toHaveCount(0);
     await expect(tableRows(page).first()).toBeVisible();
-    await page.waitForTimeout(300);
+    await page.waitForLoadState("networkidle");
     expect(googleRequests()).toEqual([]);
     expect(errors).toEqual([]);
   });
 });
 
+/** Page-absolute top of every block, once two consecutive reads agree (styles applied, nothing moving). */
+async function settledTops(page: Page, blocks: readonly string[]): Promise<Record<string, number>> {
+  const read = () =>
+    page.evaluate(
+      (names) => Object.fromEntries(names.map((n) => [n, document.querySelector(`[data-block="${n}"]`)?.getBoundingClientRect().top ?? -1])),
+      blocks as string[],
+    );
+  let last = JSON.stringify(await read());
+  await expect
+    .poll(async () => {
+      const next = JSON.stringify(await read());
+      const stable = next === last && !next.includes("-1");
+      last = next;
+      return stable;
+    })
+    .toBe(true);
+  return JSON.parse(last) as Record<string, number>;
+}
+
+const BLOCKS = ["health", "google", "map", "history"] as const;
+const LONG_ADDRESS = "1200 Northpoint Parkway Suite 400, Building C, Old Mill Commons";
 for (const vp of [
   { w: 390, h: 844 },
   { w: 1280, h: 800 },
@@ -457,9 +464,99 @@ for (const vp of [
   test.describe(`stable layout at ${vp.w}px`, () => {
     test.use({ viewport: { width: vp.w, height: vp.h } });
 
-    test("the skeleton blocks have the heights of the loaded blocks, for every health state", async ({ page, request }) => {
-      const r = seed("Cumming Square Osteria");
-      const id = await idOf(request, r.name);
+    type State = { label: string; name: string; patch?: (b: Record<string, any>) => void; bound?: number }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const states: State[] = [
+      { label: "graded", name: "Cumming Square Osteria" },
+      { label: "Fail", name: "Austell Road Tacos" },
+      { label: "no inspection", name: "Windward Pizza Company" },
+      { label: "no Google URL (unmatched)", name: "Ball Ground Biscuit Co." },
+      { label: "name that wraps on phone", name: "Chamblee Dunwoody Indian Kitchen" },
+      {
+        label: "stale",
+        name: "Cumming Square Osteria",
+        patch: (b) => {
+          b["item"].health = { average: null, grade: null, count: 0, latestOn: "2022-01-05", latestScore: 88 };
+          b["inspections"] = [{ id: "s1", inspectedOn: "2022-01-05", score: 88 }];
+        },
+      },
+      {
+        label: "address that wraps (short name)",
+        name: "Cobb Parkway Thai",
+        patch: (b) => {
+          b["item"].establishment.address = LONG_ADDRESS;
+        },
+      },
+      {
+        label: "no Google URL on an ok rating",
+        name: "Cumming Square Osteria",
+        patch: (b) => {
+          b["item"].google.url = "";
+        },
+      },
+    ];
+
+    test("every block starts where the skeleton put it, for every state", async ({ page, request }) => {
+      const first = await idOf(request, "Cumming Square Osteria");
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((res) => (release = res));
+      await page.route(`**/api/restaurants/${first}`, async (route) => {
+        await gate;
+        await route.continue();
+      });
+      await page.goto(`/restaurants/${first}`);
+      await expect(page.getByTestId("detail-skeleton")).toBeVisible();
+      const skeleton = await settledTops(page, BLOCKS);
+      release();
+      await page.unroute(`**/api/restaurants/${first}`);
+
+      for (const st of states) {
+        const id = await idOf(request, st.name);
+        if (st.patch) await patchDetail(page, id, st.patch);
+        await page.goto(`/restaurants/${id}`);
+        await expect(page.getByRole("heading", { level: 1, name: st.name })).toBeVisible();
+        const loaded = await settledTops(page, BLOCKS);
+        for (const b of BLOCKS) expect(Math.abs(loaded[b]! - skeleton[b]!), `${st.label}: ${b}`).toBeLessThanOrEqual(2);
+        await page.unroute(`**/api/restaurants/${id}`);
+      }
+    });
+
+    test("a three-line name is the one unavoidable shift; it stays bounded by the extra lines", async ({ page, request }) => {
+      const id = await idOf(request, "Cumming Square Osteria");
+      const skeleton = await (async () => {
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>((res) => (release = res));
+        await page.route(`**/api/restaurants/${id}`, async (route) => {
+          await gate;
+          await route.continue();
+        });
+        await page.goto(`/restaurants/${id}`);
+        await expect(page.getByTestId("detail-skeleton")).toBeVisible();
+        const t = await settledTops(page, BLOCKS);
+        release();
+        await page.unroute(`**/api/restaurants/${id}`);
+        return t;
+      })();
+      await patchDetail(page, id, (b) => {
+        b["item"].establishment.name = "The Original Cumming Square Osteria and Wood Fired Pizzeria & Wine Bar Annex";
+      });
+      await page.goto(`/restaurants/${id}`);
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("Wood Fired");
+      const loaded = await settledTops(page, BLOCKS);
+      const lines = await page.locator("h1").evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
+      const shift = loaded["health"]! - skeleton["health"]!;
+      expect(shift).toBeGreaterThanOrEqual(0);
+      expect(shift).toBeLessThanOrEqual(Math.max(0, lines - (vp.w >= 1024 ? 1 : 2)) * 40);
+    });
+
+    test("cumulative layout shift is near zero when the skeleton is replaced", async ({ page, request }) => {
+      const id = await idOf(request, "Cumming Square Osteria");
+      await page.addInitScript(() => {
+        const w = window as unknown as { __cls: number };
+        w.__cls = 0;
+        new PerformanceObserver((list) => {
+          for (const e of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) if (!e.hadRecentInput) w.__cls += e.value;
+        }).observe({ type: "layout-shift", buffered: true });
+      });
       let release: () => void = () => undefined;
       const gate = new Promise<void>((res) => (release = res));
       await page.route(`**/api/restaurants/${id}`, async (route) => {
@@ -467,28 +564,15 @@ for (const vp of [
         await route.continue();
       });
       await page.goto(`/restaurants/${id}`);
-      const sk = page.getByTestId("detail-skeleton");
-      await expect(sk).toBeVisible();
-      const blocks = ["head", "health", "google", "map"] as const;
-      const skHeights: Record<string, number> = {};
-      for (const b of blocks) skHeights[b] = await settledHeight(sk.locator(`[data-block="${b}"]`));
+      await expect(page.getByTestId("detail-skeleton")).toBeVisible();
+      await settledTops(page, BLOCKS);
+      const before = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
       release();
-      await expect(page.getByRole("heading", { level: 1, name: r.name })).toBeVisible();
-      await expect(sk).toHaveCount(0);
-      const loaded = async () => {
-        const out: Record<string, number> = {};
-        for (const b of blocks) out[b] = await settledHeight(page.locator(`[data-block="${b}"]`));
-        return out;
-      };
-      const graded = await loaded();
-      for (const b of blocks) expect(Math.abs(graded[b]! - skHeights[b]!), `${b} (graded)`).toBeLessThanOrEqual(2);
-
-      // The other states must not be taller than the reserved block (so a late state never shifts the map).
-      for (const name of ["Austell Road Tacos", "Windward Pizza Company", "Ball Ground Biscuit Co."]) {
-        await openDetail(page, request, name);
-        const h = await loaded();
-        for (const b of ["health", "google", "map"] as const) expect(Math.abs(h[b]! - skHeights[b]!), `${name} ${b}`).toBeLessThanOrEqual(2);
-      }
+      await expect(page.getByRole("heading", { level: 1, name: "Cumming Square Osteria" })).toBeVisible();
+      await expect.poll(() => page.evaluate(() => window.__fakeMaps.attachedMarkerCount())).toBe(1);
+      await settledTops(page, BLOCKS);
+      const after = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
+      expect(after - before).toBeLessThan(0.02);
     });
   });
 }

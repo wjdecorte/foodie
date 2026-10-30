@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { summarizeHealth, type HealthSummary } from "@askkevin/core";
+import { type HealthSummary } from "@askkevin/core";
 import {
   DETAIL_TITLE_FALLBACK,
   backAction,
@@ -7,7 +7,6 @@ import {
   healthBasis,
   inspectionRows,
   latestInspectionText,
-  windowCutoff,
 } from "./detail-format";
 
 const health = (over: Partial<HealthSummary> = {}): HealthSummary => ({
@@ -20,40 +19,39 @@ const health = (over: Partial<HealthSummary> = {}): HealthSummary => ({
 });
 const insp = (inspectedOn: string, score: number, id = inspectedOn) => ({ id, inspectedOn, score });
 
-describe("windowCutoff", () => {
-  it("is 24 calendar months back as an ISO date, day clamped", () => {
-    expect(windowCutoff(new Date("2026-10-29T12:00:00Z"))).toBe("2024-10-29");
-    expect(windowCutoff(new Date("2026-02-28T00:00:00Z"))).toBe("2024-02-28");
-    expect(windowCutoff(new Date("2028-02-29T00:00:00Z"))).toBe("2026-02-28");
-    expect(windowCutoff(new Date("2026-03-31T00:00:00Z"))).toBe("2024-03-31");
-  });
-});
-
 describe("inspectionRows", () => {
-  const now = new Date("2026-10-29T12:00:00Z");
+  const five = [insp("2026-08-01", 96), insp("2026-05-01", 84), insp("2026-02-01", 71), insp("2024-10-28", 55), insp("2020-01-01", 88)];
 
-  it("keeps the API order, derives the grade from the score and marks old inspections", () => {
-    const rows = inspectionRows([insp("2026-08-01", 96), insp("2025-12-01", 84), insp("2024-10-29", 71), insp("2024-10-28", 55), insp("2020-01-01", 88)], now);
-    expect(rows.map((r) => [r.date, r.score, r.grade, r.outsideWindow])).toEqual([
-      ["2026-08-01", 96, "A", false],
-      ["2025-12-01", 84, "B", false],
-      ["2024-10-29", 71, "C", false], // exactly on the cutoff is inside, like the average
-      ["2024-10-28", 55, "F", true],
-      ["2020-01-01", 88, "B", true],
+  it("keeps newest first and derives the grade from the score", () => {
+    expect(inspectionRows(five, 5).map((r) => [r.date, r.score, r.grade])).toEqual([
+      ["2026-08-01", 96, "A"],
+      ["2026-05-01", 84, "B"],
+      ["2026-02-01", 71, "C"],
+      ["2024-10-28", 55, "F"],
+      ["2020-01-01", 88, "B"],
     ]);
   });
 
-  it("agrees with the API's own 24-month rule for every day around the cutoff", () => {
-    for (let d = -3; d <= 3; d++) {
-      const cutoff = new Date(`${windowCutoff(now)}T00:00:00Z`);
-      const date = new Date(cutoff.getTime() + d * 86_400_000).toISOString().slice(0, 10);
-      const counted = summarizeHealth([insp(date, 90)], now).count === 1;
-      expect(inspectionRows([insp(date, 90)], now)[0]!.outsideWindow).toBe(!counted);
-    }
+  it("labels by the API's health.count: the first `count` rows are in the average, the rest are not", () => {
+    expect(inspectionRows(five, 3).map((r) => r.notInAverage)).toEqual([false, false, false, true, true]);
+    expect(inspectionRows(five, 5).map((r) => r.notInAverage)).toEqual([false, false, false, false, false]);
+    expect(inspectionRows(five, 0).every((r) => r.notInAverage)).toBe(true); // stale: nothing in the window
+  });
+
+  it("labels a 6th in-window inspection (beyond the 5 most recent) too", () => {
+    const six = [...five.slice(0, 3), insp("2026-01-01", 90), insp("2025-12-01", 90), insp("2025-11-01", 90)];
+    expect(inspectionRows(six, 5).map((r) => r.notInAverage)).toEqual([false, false, false, false, false, true]);
+  });
+
+  it("sorts defensively when the API order is not newest first", () => {
+    expect(inspectionRows([insp("2020-01-01", 88), insp("2026-08-01", 96)], 1).map((r) => [r.date, r.notInAverage])).toEqual([
+      ["2026-08-01", false],
+      ["2020-01-01", true],
+    ]);
   });
 
   it("is empty for no inspections", () => {
-    expect(inspectionRows([], now)).toEqual([]);
+    expect(inspectionRows([], 0)).toEqual([]);
   });
 });
 

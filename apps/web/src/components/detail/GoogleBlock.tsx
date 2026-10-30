@@ -10,7 +10,7 @@ export function GoogleBlock({ google, restaurant }: { google: RatingInfo | null;
       data-testid="detail-google"
       data-block="google"
       aria-labelledby="google-heading"
-      className="flex min-h-[14.25rem] flex-col items-start gap-2.5 rounded-sm border-2 border-border-strong bg-surface-raised p-4"
+      className="flex min-h-[9.5rem] flex-col items-start gap-2.5 rounded-sm border-2 border-border-strong bg-surface-raised p-4"
     >
       <h2 id="google-heading" className="text-md font-bold">
         Google rating

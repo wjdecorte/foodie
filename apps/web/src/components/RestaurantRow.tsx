@@ -51,6 +51,7 @@ export function RestaurantRow({
         */}
         <div className="flex min-h-[4.96875rem] min-w-0 flex-1 flex-col gap-1.5 md:min-h-[3.421875rem]">
           <h3 className="-mx-2 -my-1.5 line-clamp-2 px-2 py-1.5 text-md font-semibold leading-snug md:line-clamp-1">
+            {/* Keep this a full-page anchor (not next/link): the detail page's "Back to results" reads document.referrer. */}
             <a href={`/restaurants/${e.id}`} title={e.name} className="f-sign text-on-panel [overflow-wrap:anywhere]">
               {e.name}
             </a>

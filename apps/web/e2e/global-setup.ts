@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import { rmSync } from "node:fs";
 import { once } from "node:events";
 import net from "node:net";
 import path from "node:path";
@@ -64,6 +65,8 @@ const BASE_ENV = (dbUrl: string): NodeJS.ProcessEnv => ({
 });
 
 export default async function globalSetup(): Promise<() => Promise<void>> {
+  // Stale Turbopack caches from an interrupted earlier run can send the dev server into a rebuild loop; both dist dirs are throwaway.
+  for (const dir of [".next-e2e", ".next-e2e-nokey"]) rmSync(path.join(WEB_ROOT, dir), { recursive: true, force: true });
   const testDb = await createTestDb();
   const servers: ChildProcess[] = [];
   const teardown = async (): Promise<void> => {

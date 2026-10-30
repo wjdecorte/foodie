@@ -8,7 +8,7 @@ import type { InspectionRow } from "@/lib/detail-format";
  */
 export function InspectionHistory({ rows }: { rows: InspectionRow[] }) {
   return (
-    <section data-testid="detail-history" aria-labelledby="history-heading" className="flex flex-col gap-2.5">
+    <section data-testid="detail-history" data-block="history" aria-labelledby="history-heading" className="flex flex-col gap-2.5">
       <h2 id="history-heading" className="text-md font-bold">
         Inspection history
       </h2>
@@ -20,7 +20,7 @@ export function InspectionHistory({ rows }: { rows: InspectionRow[] }) {
         <div className="rounded-sm border-2 border-border-strong bg-surface-raised">
           <table className="w-full border-collapse text-left">
             <caption className="sr-only">
-              Inspection history, newest first. Rows marked outside the average window are older than 24 months and are not part of the average.
+              Inspection history, newest first. Rows marked Not in the average are older than 24 months or beyond the 5 most recent, so they are not part of the average.
             </caption>
             <thead>
               <tr className="border-b-2 border-border-strong bg-surface-sunken text-sm">
@@ -37,12 +37,12 @@ export function InspectionHistory({ rows }: { rows: InspectionRow[] }) {
             </thead>
             <tbody className="divide-y divide-border">
               {rows.map((r) => (
-                <tr key={r.id} data-testid="inspection-row" data-outside-window={r.outsideWindow}>
+                <tr key={r.id} data-testid="inspection-row" data-not-in-average={r.notInAverage}>
                   <th scope="row" className="px-3 py-2 font-normal tabular-nums">
                     {r.date}
-                    {r.outsideWindow && (
+                    {r.notInAverage && (
                       <span data-testid="outside-window" className="block text-xs leading-4 text-ink-muted">
-                        Outside the average window
+                        Not in the average (older than 24 months, or beyond the 5 most recent)
                       </span>
                     )}
                   </th>
