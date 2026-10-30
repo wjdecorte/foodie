@@ -2,10 +2,17 @@
  * The signed-out shortlist: an ORDERED list of establishment ids (uuid strings only, no names or
  * other personal data) in localStorage under SHORTLIST_KEY.
  *
- * Every storage access is wrapped. When storage is blocked or throws (private mode, a sandboxed
- * frame, quota), the list falls back to sessionStorage (survives same-tab navigations, which are full page loads here), then memory, and `limited()` / `noticePending()` say
- * so, so the UI can show a one-time quiet notice. Once a failure is seen, storage is no longer read
- * (memory is then the truth), so a half-working storage cannot roll the list back.
+ * Every storage access is wrapped. Tiers, best first: localStorage, sessionStorage (survives same-tab
+ * navigations, which are full page loads here), memory. `limited()` / `noticePending()` say when a save
+ * had to land below localStorage, for a one-time quiet notice.
+ *
+ * Reads merge the tiers (localStorage order first, then ids only a later tier holds), EXCEPT when a
+ * fallback tier carries the authoritative marker: a save that could not reach localStorage writes the
+ * whole list plus the marker (SHORTLIST_KEY + ":authoritative") into that tier, and from then on only that
+ * tier is read, so removals, Clear, reorders and the 200 cap behave exactly as on the page that made
+ * them (a stale localStorage copy can never be merged back in, on a page load or a storage event). The
+ * next commit that localStorage accepts migrates the list back and removes the marker and the fallback copy.
+ * If the marker itself cannot be written the list is memory-only (and any unmarked copy is removed).
  *
  * The store is framework-free; `useShortlist` (hooks/use-shortlist.ts) wires it to React with
  * useSyncExternalStore. `ids()` returns the same array reference until the list changes.
@@ -13,6 +20,8 @@
 
 export const SHORTLIST_KEY = "ask-kevin:shortlist:v1";
 export const MAX_SHORTLIST = 200;
+/** Written next to the list in a fallback tier: "this tier holds the truth; ignore every other tier". */
+const AUTH_KEY = `${SHORTLIST_KEY}:authoritative`;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -110,30 +119,29 @@ export function createShortlistStore(
   };
 
   /**
-   * Reads EVERY tier and merges: the first tier's ids in its order, then ids only a later tier holds (in
-   * that tier's order); duplicates dropped, corrupt tiers ignored, capped at MAX_SHORTLIST. So a save
-   * that had to land in sessionStorage (localStorage readable but unwritable) is still found on the next
-   * page, and where the tiers disagree on order the first tier's order wins.
-   * Known edge: while localStorage is unwritable a removal lives only in sessionStorage, so the removed id
-   * can reappear from the stale localStorage copy on the next page.
+   * Reads the tiers. Normally merges them: the first tier's ids in its order, then ids only a later tier
+   * holds (in that tier's order); duplicates dropped, corrupt tiers ignored, capped at MAX_SHORTLIST. A
+   * fallback tier with the authoritative marker wins outright (its list only, capped on its own).
    */
   function readThrough(): void {
     if (loaded && landed >= tiers.length) return; // memory only: it is the truth, storage cannot roll it back
     const lists: string[][] = [];
     let firstReadable = -1;
+    let authority = -1;
     for (let i = 0; i < tiers.length; i++) {
       const s = storageAt(i);
       try {
         if (!s) throw new Error("no storage");
+        if (i > 0 && authority < 0 && s.getItem(AUTH_KEY) === "1") authority = i;
         lists.push(parse(s.getItem(SHORTLIST_KEY)));
         if (firstReadable < 0) firstReadable = i;
       } catch {
-        /* unreadable tier: contributes nothing */
+        lists.push([]); // unreadable tier: contributes nothing
       }
     }
-    const merged = sanitizeIds(lists.flat());
+    const merged = authority > 0 ? sanitizeIds(lists[authority]) : sanitizeIds(lists.flat());
     if (!loaded || !sameList(cache, merged)) cache = merged;
-    if (!loaded) landed = firstReadable < 0 ? tiers.length : firstReadable;
+    if (!loaded) landed = authority > 0 ? authority : firstReadable < 0 ? tiers.length : firstReadable;
     loaded = true;
   }
 
@@ -159,10 +167,25 @@ export function createShortlistStore(
         /* try the next tier */
       }
     }
-    // The list now lives in tier `at`; clear the copies in lower tiers so nothing is duplicated or resurrected.
+    // A fallback tier must also say it is the truth, or a stale localStorage copy would be merged back in.
+    if (at > 0 && at < tiers.length) {
+      try {
+        storageAt(at)!.setItem(AUTH_KEY, "1");
+      } catch {
+        try {
+          storageAt(at)?.removeItem?.(SHORTLIST_KEY); // no unmarked copy
+        } catch {
+          /* ignore */
+        }
+        at = tiers.length; // memory only
+      }
+    }
+    // The list lives in tier `at` (or memory): clear lower tiers' copies, and the marker everywhere else
+    // when localStorage took it, so nothing is duplicated or resurrected.
     for (let j = at + 1; j < tiers.length; j++) {
       try {
         storageAt(j)?.removeItem?.(SHORTLIST_KEY);
+        storageAt(j)?.removeItem?.(AUTH_KEY);
       } catch {
         /* ignore */
       }

@@ -175,6 +175,44 @@ test.describe("save and unsave", () => {
     expect(await page.evaluate((k) => JSON.parse(window.sessionStorage.getItem(k)!), KEY)).toEqual([await idOf(request, A), await idOf(request, B)]);
   });
 
+  test.describe("localStorage holds a stale list and every write throws", () => {
+    test.use({ viewport: { width: 1280, height: 800 } });
+    const setup = async (page: Page, request: Parameters<typeof idOf>[0]) => {
+      const ids = [await idOf(request, A), await idOf(request, B), await idOf(request, C)];
+      await presetShortlist(page, ids); // written to localStorage BEFORE the write hook is installed
+      await makeLocalStorageUnwritable(page);
+      await page.goto("/shortlist");
+      await expect.poll(() => names(page)).toEqual([A, B, C]);
+    };
+
+    test("a removal survives a full navigation", async ({ page, request }) => {
+      await setup(page, request);
+      await page.getByRole("button", { name: `Remove ${A} from shortlist` }).click();
+      await expect.poll(() => names(page)).toEqual([B, C]);
+      await page.goto("/shortlist");
+      await expect.poll(() => names(page)).toEqual([B, C]);
+      await expect(headerLink(page)).toHaveText("Shortlist (2)");
+    });
+
+    test("Clear shortlist survives a full navigation", async ({ page, request }) => {
+      await setup(page, request);
+      await page.getByRole("button", { name: "Clear shortlist" }).click();
+      await page.getByRole("button", { name: "Yes, clear shortlist" }).click();
+      await expect(page.getByTestId("shortlist-empty")).toBeVisible();
+      await page.goto("/shortlist");
+      await expect(page.getByTestId("shortlist-empty")).toBeVisible();
+      await expect(headerLink(page)).toHaveText("Shortlist (0)");
+    });
+
+    test("a reorder survives a full navigation", async ({ page, request }) => {
+      await setup(page, request);
+      await page.getByRole("button", { name: `Move down: ${A}` }).click();
+      await expect.poll(() => names(page)).toEqual([B, A, C]);
+      await page.goto("/shortlist");
+      await expect.poll(() => names(page)).toEqual([B, A, C]);
+    });
+  });
+
   test("with both storages blocked it keeps the list in memory and says the limit is this page", async ({ page }) => {
     await blockStorage(page);
     await page.goto("/?areas=forsyth");

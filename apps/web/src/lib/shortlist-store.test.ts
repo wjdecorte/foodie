@@ -365,3 +365,113 @@ describe("merged tiers", () => {
     off();
   });
 });
+
+describe("authoritative fallback tier", () => {
+  const AUTH = `${SHORTLIST_KEY}:authoritative`;
+  const unwritable = (m: ReturnType<typeof memStorage>): StorageLike => ({
+    getItem: m.storage.getItem,
+    setItem: () => {
+      throw new Error("quota");
+    },
+  });
+  const withRemove = (m: ReturnType<typeof memStorage>): StorageLike => ({ ...m.storage, removeItem: (k) => void m.data.delete(k) });
+  const mk = (local: StorageLike, session: StorageLike, events = bus()) =>
+    createShortlistStore({ storages: [() => local, () => session], events });
+  const stale = (...n: number[]) => memStorage({ [SHORTLIST_KEY]: JSON.stringify(n.map(id)) });
+
+  it("a removal made while localStorage is unwritable persists to the next page", () => {
+    const local = stale(1, 2);
+    const session = memStorage();
+    const a = mk(unwritable(local), withRemove(session));
+    a.remove(id(1));
+    expect(a.ids()).toEqual([id(2)]);
+    expect(session.data.get(AUTH)).toBe("1");
+    expect(mk(unwritable(local), withRemove(session)).ids()).toEqual([id(2)]);
+  });
+
+  it("Clear persists, and a reorder persists", () => {
+    const local = stale(1, 2, 3);
+    const session = memStorage();
+    const a = mk(unwritable(local), withRemove(session));
+    a.move(id(3), "up");
+    expect(mk(unwritable(local), withRemove(session)).ids()).toEqual([id(1), id(3), id(2)]);
+    a.clear();
+    expect(mk(unwritable(local), withRemove(session)).ids()).toEqual([]);
+  });
+
+  it("the cap applies to the authoritative tier only, so the newest save survives", () => {
+    const full = Array.from({ length: MAX_SHORTLIST }, (_, n) => n + 1);
+    const local = stale(...full);
+    const session = memStorage();
+    const a = mk(unwritable(local), withRemove(session));
+    a.remove(id(1));
+    expect(a.add(id(999))).toBe(true);
+    const next = mk(unwritable(local), withRemove(session)).ids();
+    expect(next).toHaveLength(MAX_SHORTLIST);
+    expect(next).toContain(id(999));
+    expect(next).not.toContain(id(1));
+  });
+
+  it("recovery: when localStorage is writable again the next commit migrates and removes the marker and the session list", () => {
+    const local = stale(1, 2);
+    const session = memStorage();
+    let writable = false;
+    const flaky: StorageLike = {
+      getItem: local.storage.getItem,
+      setItem: (k, v) => {
+        if (!writable) throw new Error("quota");
+        local.storage.setItem(k, v);
+      },
+    };
+    const a = mk(flaky, withRemove(session));
+    a.remove(id(1));
+    expect(session.data.has(AUTH)).toBe(true);
+    writable = true;
+    a.add(id(3));
+    expect(JSON.parse(local.data.get(SHORTLIST_KEY)!)).toEqual([id(2), id(3)]);
+    expect(session.data.has(SHORTLIST_KEY)).toBe(false);
+    expect(session.data.has(AUTH)).toBe(false);
+    expect(a.limited()).toBe(true); // it did land in a fallback once; the notice was owed
+    expect(mk(flaky, withRemove(session)).ids()).toEqual([id(2), id(3)]);
+  });
+
+  it("without the marker the merge rules still apply", () => {
+    const local = stale(3, 1);
+    const session = memStorage({ [SHORTLIST_KEY]: JSON.stringify([id(1), id(2)]) });
+    expect(mk(local.storage, session.storage).ids()).toEqual([id(3), id(1), id(2)]);
+  });
+
+  it("a failing marker write falls back to memory only, without throwing, and is not rolled back", () => {
+    const local = stale(1, 2);
+    const sessionData = new Map<string, string>();
+    const session: StorageLike = {
+      getItem: (k) => sessionData.get(k) ?? null,
+      setItem: (k, v) => {
+        if (k === AUTH) throw new Error("quota");
+        sessionData.set(k, v);
+      },
+      removeItem: (k) => void sessionData.delete(k),
+    };
+    const a = mk(unwritable(local), session);
+    expect(() => a.remove(id(1))).not.toThrow();
+    expect(a.ids()).toEqual([id(2)]);
+    expect(a.scope()).toBe("page");
+    expect(sessionData.has(SHORTLIST_KEY)).toBe(false); // no half-written, unmarked copy left to be merged
+    const off = a.subscribe(() => undefined);
+    expect(a.ids()).toEqual([id(2)]);
+    off();
+  });
+
+  it("a storage event in a session-landed tab does not union the stale localStorage copy back in", () => {
+    const local = stale(1, 2);
+    const session = memStorage();
+    const events = bus();
+    const a = mk(unwritable(local), withRemove(session), events);
+    a.remove(id(1));
+    const fn = vi.fn();
+    a.subscribe(fn);
+    events.fire(SHORTLIST_KEY);
+    expect(a.ids()).toEqual([id(2)]);
+    expect(fn).not.toHaveBeenCalled();
+  });
+});
