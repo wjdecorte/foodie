@@ -280,19 +280,20 @@
     font-weight: var(--ak-weight-bold);
   }
 
-  /* Map markers: small exit service panels carrying the Google rating ------------------------- */
+  /*
+   * Map markers: small exit service panels carrying the Google rating. The content (.ak-pin) is not
+   * interactive; Google's marker element is the button (role, tabindex, name from `title`).
+   * Raw rgb() values below are shadows/halo only (they must read on any map tile, so no token fits).
+   */
   .ak-pin {
     --pin-h: 1.75rem;
     --pin-fs: 0.8125rem;
     position: relative;
     display: inline-flex;
     margin: 0 0 7px;
-    padding: 0;
     height: var(--pin-h);
     min-width: calc(var(--pin-h) + 0.75rem);
-    border: 0;
     border-radius: var(--ak-radius-sm);
-    background: transparent;
     color: var(--ak-color-on-panel);
     font-family: inherit;
     font-size: var(--pin-fs);
@@ -300,7 +301,6 @@
     font-variant-numeric: tabular-nums;
     line-height: 1;
     cursor: pointer;
-    pointer-events: auto; /* the map may mark non-clickable marker content as inert */
   }
   .ak-pin[data-tier="2"] { --pin-h: 2rem; --pin-fs: 0.875rem; }
   .ak-pin[data-tier="3"] { --pin-h: 2.25rem; --pin-fs: 0.9375rem; }
@@ -346,34 +346,36 @@
   .ak-pin[data-tier="0"] .ak-pin-face::before {
     display: none;
   }
-  .ak-pin[data-tier="0"]::after {
-    border-top-color: var(--ak-color-panel);
-  }
-  .ak-pin[aria-current="true"] .ak-pin-face {
+  .ak-pin[data-selected="true"] .ak-pin-face {
     background: var(--ak-color-selection);
     color: var(--ak-color-on-selection);
     border: var(--ak-border-keyline) solid var(--ak-color-border-strong);
   }
-  .ak-pin[aria-current="true"] .ak-pin-face::before {
+  .ak-pin[data-selected="true"] .ak-pin-face::before {
     display: none;
   }
-  .ak-pin[aria-current="true"]::after {
+  .ak-pin[data-selected="true"]::after {
     border-top-color: var(--ak-color-border-strong);
   }
-  .ak-pin:hover .ak-pin-face {
+  /* Darkening/lightening mixes, as on .ak-btn-primary. */
+  gmp-advanced-marker:hover .ak-pin-face {
     background: color-mix(in srgb, var(--ak-color-panel) 82%, #000);
   }
-  .ak-pin[aria-current="true"]:hover .ak-pin-face {
+  gmp-advanced-marker:hover .ak-pin[data-selected="true"] .ak-pin-face {
     background: color-mix(in srgb, var(--ak-color-selection) 88%, #fff);
   }
-  .ak-pin[data-tier="0"]:hover .ak-pin-face {
+  gmp-advanced-marker:hover .ak-pin[data-tier="0"] .ak-pin-face {
     background: var(--ak-color-surface-sunken);
   }
-  .ak-pin:active .ak-pin-face {
+  gmp-advanced-marker:active .ak-pin-face {
     background: color-mix(in srgb, var(--ak-color-panel) 68%, #000);
   }
-  /* focusRingOnSign (white) with a dark halo either side so it reads on any map tile. */
-  .ak-pin:focus-visible {
+  /* Keyboard focus lands on Google's marker element; the ring is drawn on the pin: focusRingOnSign (white)
+     with a dark halo either side so it reads on any map tile. */
+  gmp-advanced-marker:focus-visible {
+    outline: none;
+  }
+  gmp-advanced-marker:focus-visible .ak-pin {
     outline: 3px solid var(--ak-color-focus-ring-on-sign);
     outline-offset: 2px;
     box-shadow: 0 0 0 7px rgb(0 0 0 / 0.6);

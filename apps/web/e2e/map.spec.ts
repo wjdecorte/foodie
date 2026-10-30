@@ -2,6 +2,7 @@ import { seriousViolations } from "./axe";
 import type { Locator, Page } from "@playwright/test";
 import { fakeRatingFor } from "@askkevin/api/e2e-support";
 import { SEED, type SeedRestaurant } from "./seed-data";
+import { MAPS_URL, installFakeGoogleMaps } from "./fake-google-maps";
 import { expect, test } from "./fixtures";
 
 /*
@@ -31,11 +32,12 @@ async function openBrowse(page: Page, path = "/") {
   await page.goto(path);
   await expect(rows(page).first()).toBeVisible();
   await expect(pins(page).first()).toBeVisible();
-  await settled(page);
+  await drained(page);
 }
 
-/** The app's own view changes (fit, pan) have finished; a later move is the user's. */
-const settled = (page: Page) => expect(mapRegion(page)).toHaveAttribute("data-view", "settled");
+/** Every `idle` the fake map owes (it fires them 600-1800ms after a camera change) has been delivered. */
+const drained = (page: Page) => expect.poll(() => page.evaluate(() => window.__fakeMaps.idlePending()), { timeout: 8000 }).toBe(0);
+const searchButton = (page: Page) => page.getByRole("button", { name: "Search this area" });
 
 test.describe("map (desktop)", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
@@ -52,7 +54,7 @@ test.describe("map (desktop)", () => {
     await expect(pins(page)).toHaveCount(SEED.length);
 
     const before = await page.evaluate(() => window.__fakeMaps.activeListeners());
-    expect(before).toBe(1); // the one idle listener on the one map
+    expect(before).toBe(3); // idle, dragstart and zoom_changed on the one map
     await page.getByRole("tab", { name: "Cobb" }).first().click();
     const cobb = SEED.filter((r) => r.area === "cobb");
     await expect(rows(page)).toHaveCount(cobb.length);
@@ -65,20 +67,43 @@ test.describe("map (desktop)", () => {
     expect(await page.evaluate(() => window.__fakeMaps.maps)).toBe(1);
   });
 
+  test("markers are diffed by id: a filter change only creates markers for restaurants not already on the map", async ({ page }) => {
+    await openBrowse(page);
+    const first = await rowNames(page);
+    expect(await page.evaluate(() => window.__fakeMaps.createdMarkers)).toBe(20);
+    await page.getByRole("tab", { name: "Cobb" }).first().click();
+    const cobb = SEED.filter((r) => r.area === "cobb").map((r) => r.name);
+    await expect(pins(page)).toHaveCount(cobb.length);
+    const fresh = cobb.filter((n) => !first.includes(n)).length;
+    expect(await page.evaluate(() => window.__fakeMaps.createdMarkers)).toBe(20 + fresh);
+  });
+
+  test("while a refetch is in flight the current markers stay on the map", async ({ page }) => {
+    await openBrowse(page);
+    await page.route("**/api/restaurants*", async (route) => {
+      await new Promise((r) => setTimeout(r, 1200));
+      await route.continue();
+    });
+    await page.getByRole("tab", { name: "Cobb" }).first().click();
+    await expect(page.getByTestId("skeleton-row").first()).toBeVisible();
+    expect(await page.evaluate(() => window.__fakeMaps.attachedMarkerCount())).toBe(20);
+    await expect(pins(page)).toHaveCount(SEED.filter((r) => r.area === "cobb").length);
+  });
+
   test("a marker shows the Google rating from the API, an em dash when there is none, and carries no other data", async ({ page }) => {
     const r = seed("Cumming Square Osteria");
     await openBrowse(page, `/?areas=${r.area}`);
     const pin = pinFor(page, r.name);
     await expect(pin).toHaveText(ratingText(r));
     await expect(pin).toHaveAttribute("aria-label", `${r.name}, Google rating ${ratingText(r)}`);
-    await expect(pin).toHaveAttribute("data-tier", /^[1-4]$/);
+    await expect(pin.locator(".ak-pin")).toHaveAttribute("data-tier", /^[1-4]$/);
 
     const unmatched = SEED.find((s) => s.googlePlaceId === null)!;
     await openBrowse(page, `/?areas=${unmatched.area}`);
     const none = pinFor(page, unmatched.name);
     await expect(none).toHaveText("—");
     await expect(none).toHaveAttribute("aria-label", `${unmatched.name}, Google rating unavailable`);
-    await expect(none).toHaveAttribute("data-tier", "0");
+    await expect(none.locator(".ak-pin")).toHaveAttribute("data-tier", "0");
     // Only the rating is in the marker: no address, no health, no coordinates.
     const html = await mapRegion(page).evaluate((el) => [...el.querySelectorAll("[data-fake-marker]")].map((m) => m.innerHTML).join(""));
     expect(html).not.toContain(unmatched.address);
@@ -90,7 +115,7 @@ test.describe("map (desktop)", () => {
     // A real pointer click needs an un-overlapped marker: take the one furthest down the list.
     const names = await rowNames(page);
     const free = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>("section[aria-label=Map] .ak-pin")]
+      [...document.querySelectorAll<HTMLElement>("section[aria-label=Map] gmp-advanced-marker")]
         .filter((p) => {
           const r = p.getBoundingClientRect();
           const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
@@ -192,7 +217,7 @@ test.describe("map (desktop)", () => {
       expect(p.lng).toBeLessThanOrEqual(fit.b.east);
       expect(p.lng).toBeGreaterThanOrEqual(fit.b.west);
     }
-    await expect(page.getByRole("button", { name: "Search this area" })).toHaveCount(0);
+    await expect(searchButton(page)).toHaveCount(0);
 
     await page.evaluate(() => window.__fakeMaps.moveTo({ north: 34.2, south: 34.0, east: -84.2, west: -84.5 }));
     await expect(page.getByRole("button", { name: "Search this area" })).toBeVisible();
@@ -255,6 +280,7 @@ test.describe("map (desktop)", () => {
     await expect(page).toHaveURL(/bounds=/);
     const q = new URL(page.url()).searchParams;
     expect(q.has("areas")).toBe(false);
+    await expect(page.getByTestId("map-area-note")).toHaveText("Replaced Area with the map area"); // names only what was dropped
     expect(q.get("cuisines")).toBe("italian");
     expect([...q.keys()].sort()).toEqual(["bounds", "cuisines"]); // no coordinates other than the map box
   });
@@ -300,7 +326,7 @@ test.describe("map (desktop)", () => {
     await expect(rowFor(page, name)).not.toHaveAttribute("aria-current", "true");
 
     // Focus ring: focusRingOnSign (white), at least 3px, and its outer edge inside the map pane.
-    const ring = await next.evaluate((el) => {
+    const ring = await next.locator(".ak-pin").evaluate((el) => {
       const cs = getComputedStyle(el);
       const r = el.getBoundingClientRect();
       const grow = parseFloat(cs.outlineWidth) + parseFloat(cs.outlineOffset);
@@ -421,6 +447,7 @@ test.describe("map unavailable: no key", () => {
     const notice = mapRegion(page).getByRole("status");
     await expect(notice).toContainText("Map unavailable");
     await expect(notice).toContainText("no Google Maps key");
+    expect(await page.evaluate(() => (window as unknown as { gm_authFailure?: unknown }).gm_authFailure)).toBeUndefined();
     await expect(pins(page)).toHaveCount(0);
     await page.getByRole("button", { name: "Load more" }).click();
     await expect(rows(page)).toHaveCount(SEED.length);
@@ -449,5 +476,144 @@ test.describe("map unavailable: script fails to load", () => {
     await rows(page).first().getByRole("button", { name: /^Show on map/ }).click();
     await page.waitForTimeout(200);
     expect(errors).toEqual([]);
+  });
+});
+
+/*
+ * A real map fires `idle` after animation and tile load, often a second or more after the camera
+ * change, and fires dragstart / zoom_changed for user gestures before it. The fake does the same
+ * (600-1800ms, seeded; here pinned to 1500ms), so a clock-based "user moved" heuristic would fail these.
+ */
+test.describe("camera events like a real map", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__fakeIdleDelayMs = 1500;
+    });
+  });
+
+  test("a fit followed by a 1500ms-late idle is not a user move", async ({ page }) => {
+    await page.goto("/");
+    await expect(pins(page).first()).toBeVisible();
+    await expect.poll(() => fitCalls(page)).toBeGreaterThanOrEqual(1);
+    await drained(page); // the late idles have arrived
+    await page.waitForTimeout(300);
+    await expect(searchButton(page)).toHaveCount(0);
+  });
+
+  test("a user drag 100ms after a fit shows Search this area at once and survives the late idles", async ({ page }) => {
+    await page.goto("/");
+    await expect(pins(page).first()).toBeVisible();
+    await expect.poll(() => fitCalls(page)).toBeGreaterThanOrEqual(1);
+    await page.waitForTimeout(100);
+    await page.evaluate(() => window.__fakeMaps.moveTo({ north: 34.2, south: 34.0, east: -84.2, west: -84.5 }, "drag"));
+    await expect(searchButton(page)).toBeVisible({ timeout: 1000 }); // well before any idle (1500ms)
+    await drained(page);
+    await expect(searchButton(page)).toBeVisible();
+  });
+
+  test("a new fit after a filter change is applied, and late idles from the previous camera are not user moves", async ({ page }) => {
+    await page.goto("/");
+    await expect(pins(page).first()).toBeVisible();
+    await expect.poll(() => fitCalls(page)).toBeGreaterThanOrEqual(1);
+    await page.evaluate(() => window.__fakeMaps.moveTo({ north: 34.2, south: 34.0, east: -84.2, west: -84.5 }, "drag"));
+    await expect(searchButton(page)).toBeVisible();
+    const n = await fitCalls(page);
+    await page.getByRole("tab", { name: "Cobb" }).first().click(); // before the earlier idles have arrived
+    await expect.poll(() => fitCalls(page)).toBeGreaterThan(n);
+    await expect(searchButton(page)).toHaveCount(0);
+    await drained(page);
+    await page.waitForTimeout(300);
+    await expect(searchButton(page)).toHaveCount(0);
+  });
+
+  test("a pinch or wheel zoom (zoom_changed with no app-driven change pending) shows Search this area", async ({ page }) => {
+    await page.goto("/");
+    await expect(pins(page).first()).toBeVisible();
+    await drained(page);
+    await page.evaluate(() => window.__fakeMaps.moveTo({ north: 34.1, south: 33.9, east: -84.3, west: -84.5 }, "zoom"));
+    await expect(searchButton(page)).toBeVisible({ timeout: 1000 });
+  });
+
+  test("the zoom and pan of Show on map are the app's own, not a user move", async ({ page }) => {
+    await page.goto("/");
+    await expect(pins(page).first()).toBeVisible();
+    await drained(page);
+    await rows(page).nth(2).getByRole("button", { name: /^Show on map/ }).click();
+    expect(await page.evaluate(() => window.__fakeMaps.zoom())).toBeGreaterThanOrEqual(13);
+    await drained(page);
+    await page.waitForTimeout(300);
+    await expect(searchButton(page)).toHaveCount(0);
+  });
+});
+
+test.describe("marker element contract (documented AdvancedMarkerElement API)", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("markers are clickable marker elements named by title; only gmp-click selects", async ({ page }) => {
+    await openBrowse(page);
+    const first = pins(page).first();
+    await expect(first).toHaveAttribute("role", "button");
+    await expect(first).toHaveAttribute("tabindex", "0");
+    await expect(first).toHaveAttribute("title", /, Google rating /);
+    // The visual pin is not interactive: no nested button, no tabindex of its own.
+    expect(await first.locator("button, a, [tabindex]").count()).toBe(0);
+    // A DOM click on the content of a marker WITHOUT gmpClickable does nothing (faithful to Google).
+    const events = await page.evaluate(async () => {
+      const { AdvancedMarkerElement } = (await google.maps.importLibrary("marker")) as google.maps.MarkerLibrary;
+      const content = document.createElement("div");
+      content.textContent = "x";
+      const inert = new AdvancedMarkerElement({ content, position: { lat: 1, lng: 1 } });
+      let n = 0;
+      inert.addEventListener("gmp-click", () => n++);
+      content.click();
+      inert.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+      return { n, role: inert.getAttribute("role"), tabindex: inert.getAttribute("tabindex") };
+    });
+    expect(events).toEqual({ n: 0, role: null, tabindex: null });
+  });
+});
+
+test.describe("map load problems", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("a rejected key (gm_authFailure) shows a notice and leaves the list alone", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await openBrowse(page);
+    expect(await page.evaluate(() => typeof (window as unknown as { gm_authFailure?: unknown }).gm_authFailure)).toBe("function");
+    await page.evaluate(() => (window as unknown as { gm_authFailure: () => void }).gm_authFailure());
+    await expect(mapRegion(page).getByRole("status")).toContainText("Map unavailable: the Google Maps key was rejected");
+    await expect(rows(page)).toHaveCount(20);
+    expect(errors).toEqual([]);
+  });
+
+  test.describe("script fails, then recovers", () => {
+    test.use({ mapsMode: "fail" });
+    test("Try again reloads the loader", async ({ page }) => {
+      await page.goto("/");
+      const notice = mapRegion(page).getByRole("status");
+      await expect(notice).toContainText("Map unavailable: Google Maps failed to load");
+      await page.unroute(MAPS_URL);
+      await installFakeGoogleMaps(page);
+      await notice.getByRole("button", { name: "Try again" }).click();
+      await expect(pins(page)).toHaveCount(20);
+      await expect(notice).toHaveCount(0);
+    });
+  });
+
+  test.describe("phone: reopening the Map tab retries", () => {
+    test.use({ mapsMode: "fail", viewport: { width: 390, height: 844 } });
+    test("List then Map again reloads", async ({ page }) => {
+      await page.goto("/");
+      const group = page.getByRole("group", { name: "View" });
+      await group.getByRole("button", { name: "Map" }).click();
+      await expect(mapRegion(page).getByRole("status")).toContainText("failed to load");
+      await group.getByRole("button", { name: "List" }).click();
+      await page.unroute(MAPS_URL);
+      await installFakeGoogleMaps(page);
+      await group.getByRole("button", { name: "Map" }).click();
+      await expect(pins(page)).toHaveCount(20);
+    });
   });
 });

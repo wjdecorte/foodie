@@ -9,6 +9,8 @@ import {
   applyMapArea,
   clearFilter,
   clearMapArea,
+  joinList,
+  mapAreaDrops,
   nextPriceRange,
   toggleCuisine,
   filtersToSearchParams,
@@ -313,5 +315,20 @@ describe("map area (bounds)", () => {
   it("clearMapArea removes only the bounds", () => {
     const next = clearMapArea({ filters: { bounds: box, cuisines: ["thai"] }, sort: "best", nearMe: null });
     expect(next.filters).toEqual({ cuisines: ["thai"] });
+  });
+});
+
+describe("map area announcements", () => {
+  it("names only what Search this area actually replaces", () => {
+    expect(mapAreaDrops({ filters: {}, sort: "best", nearMe: null })).toEqual([]);
+    expect(mapAreaDrops({ filters: { areas: ["cobb"] }, sort: "best", nearMe: null })).toEqual(["Area"]);
+    expect(mapAreaDrops({ filters: { areas: ["cobb"], city: "Marietta" }, sort: "best", nearMe: { radiusMi: 5 } })).toEqual(["Area", "City", "Near me"]);
+    expect(mapAreaDrops({ filters: { city: "  " }, sort: "best", nearMe: null })).toEqual([]);
+  });
+  it("joins a list in prose", () => {
+    expect(joinList([])).toBe("");
+    expect(joinList(["Area"])).toBe("Area");
+    expect(joinList(["Area", "Near me"])).toBe("Area and Near me");
+    expect(joinList(["Area", "City", "Near me"])).toBe("Area, City and Near me");
   });
 });

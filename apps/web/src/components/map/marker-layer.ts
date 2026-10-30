@@ -3,8 +3,12 @@ import { markerAccessibleName, markerRampTier, markerRatingText, type MarkerData
 /*
  * The set of exit-style markers on one map, kept in step with the listed restaurants by id:
  * markers are added, updated in place and removed, never rebuilt wholesale (no flicker, no leaks).
- * Marker content is a real <button> (keyboard focusable, Enter/Space click natively) styled by
- * `.ak-pin` in globals.css. It carries the Google rating and nothing else.
+ *
+ * Uses the documented clickable-marker API: `gmpClickable: true`, `title` (the accessible name) and the
+ * `gmp-click` event. Google then gives the marker element role="button" and tabindex="0", so Tab,
+ * Enter and Space work natively. The marker content is a NON-interactive `.ak-pin` (styled in
+ * globals.css; focus ring on `gmp-advanced-marker:focus-visible .ak-pin`). It carries the Google rating
+ * and nothing else.
  */
 
 const CHECK_SVG =
@@ -12,17 +16,19 @@ const CHECK_SVG =
 
 interface Entry {
   marker: google.maps.marker.AdvancedMarkerElement;
-  el: HTMLButtonElement;
+  el: HTMLDivElement;
   data: MarkerData;
   selected: boolean;
   onClick: () => void;
 }
 
-function paint(el: HTMLButtonElement, data: MarkerData, selected: boolean): void {
+function paint(entry: Pick<Entry, "marker" | "el">, data: MarkerData, selected: boolean): void {
+  const { marker, el } = entry;
+  marker.title = markerAccessibleName(data.name, data.rating);
+  if (selected) marker.setAttribute("aria-current", "true");
+  else marker.removeAttribute("aria-current");
   el.dataset["tier"] = String(markerRampTier(data.rating));
-  el.setAttribute("aria-label", markerAccessibleName(data.name, data.rating));
-  if (selected) el.setAttribute("aria-current", "true");
-  else el.removeAttribute("aria-current");
+  el.dataset["selected"] = String(selected);
   // Selected is a shape cue (check) as well as the yellow keylined fill.
   el.innerHTML = `<span class="ak-pin-face">${selected ? CHECK_SVG : ""}<span class="ak-pin-num"></span></span>`;
   el.querySelector(".ak-pin-num")!.textContent = markerRatingText(data.rating);
@@ -47,19 +53,25 @@ export class MarkerLayer {
       const zIndex = selected ? 1000 : markerRampTier(data.rating) + 1;
       const existing = this.entries.get(data.id);
       if (!existing) {
-        const el = document.createElement("button");
-        el.type = "button";
+        const el = document.createElement("div");
         el.className = "ak-pin";
-        paint(el, data, selected);
+        el.setAttribute("aria-hidden", "true"); // the marker element carries the name
         const onClick = () => this.onToggle(data.id);
-        el.addEventListener("click", onClick);
-        const marker = new this.Marker({ map: this.map, position: { lat: data.lat, lng: data.lng }, content: el, zIndex });
+        const marker = new this.Marker({
+          map: this.map,
+          position: { lat: data.lat, lng: data.lng },
+          content: el,
+          zIndex,
+          gmpClickable: true,
+        });
+        paint({ marker, el }, data, selected);
+        marker.addEventListener("gmp-click", onClick);
         this.entries.set(data.id, { marker, el, data, selected, onClick });
         continue;
       }
       if (existing.data.lat !== data.lat || existing.data.lng !== data.lng) existing.marker.position = { lat: data.lat, lng: data.lng };
       if (existing.data.rating !== data.rating || existing.data.name !== data.name || existing.selected !== selected) {
-        paint(existing.el, data, selected); // the button itself stays, so keyboard focus is kept
+        paint(existing, data, selected); // the marker element stays, so keyboard focus is kept
       }
       existing.marker.zIndex = zIndex;
       existing.data = data;
@@ -68,7 +80,7 @@ export class MarkerLayer {
   }
 
   private remove(id: string, e: Entry): void {
-    e.el.removeEventListener("click", e.onClick);
+    e.marker.removeEventListener("gmp-click", e.onClick);
     e.marker.map = null;
     this.entries.delete(id);
   }

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { APP_NAME } from "@askkevin/core";
-import { activeFilterLabels, apiQueryString, applyMapArea, clearFilter, clearMapArea, type BrowseState } from "@/lib/filter-url";
+import { activeFilterLabels, apiQueryString, applyMapArea, clearFilter, clearMapArea, joinList, mapAreaDrops, type BrowseState } from "@/lib/filter-url";
 import { INITIAL_SELECTION, selectedIdIn, selectionReducer } from "@/lib/selection";
 import { useBrowseState, useHydrated } from "@/hooks/use-browse-state";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -26,6 +26,7 @@ export function BrowseApp() {
   // Which pane shows below md (from md up both are always on screen).
   const [tab, setTab] = useState<"list" | "map">("list");
   const isWide = useMediaQuery("(min-width: 64rem)");
+  const [mapAreaNote, setMapAreaNote] = useState("");
   const [selection, dispatch] = useReducer(selectionReducer, INITIAL_SELECTION);
 
   // Turning Near me off by any route also forgets the stored position.
@@ -183,13 +184,20 @@ export function BrowseApp() {
         </FiltersSheet>
       )}
 
+      <p role="status" aria-live="polite" data-testid="map-area-note" className="sr-only">
+        {mapAreaNote}
+      </p>
+
       {state.filters.bounds && (
         <div className="flex items-center gap-3 px-4 py-2 md:px-6">
           <button
             type="button"
             className="ak-btn ak-btn-page f-page text-sm"
             aria-label="Map area, remove"
-            onClick={() => updateState(clearMapArea)}
+            onClick={() => {
+              setMapAreaNote("");
+              updateState(clearMapArea);
+            }}
           >
             Map area
             <CloseIcon className="size-4" />
@@ -239,7 +247,11 @@ export function BrowseApp() {
           selectedId={selectedId}
           panToken={selection.pan}
           onToggle={(id) => dispatch({ type: "toggle", id })}
-          onSearchArea={(b) => updateState((s) => applyMapArea(s, b))}
+          onSearchArea={(b) => {
+            const dropped = mapAreaDrops(state);
+            setMapAreaNote(dropped.length > 0 ? `Replaced ${joinList(dropped)} with the map area` : "");
+            updateState((s) => applyMapArea(s, b));
+          }}
           className={`h-[calc(100dvh-8.5rem)] min-h-80 md:h-auto md:border-l-2 md:border-border-strong ${tab === "list" ? "hidden md:block" : ""}`}
         />
       </main>

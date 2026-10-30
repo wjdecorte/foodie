@@ -1,25 +1,29 @@
 import { viewportMoved, type BoundsLiteral } from "@/lib/map";
 
-/** After the app itself moves the view, idle events in this window are not user moves (they re-baseline). */
-export const SETTLE_MS = 800;
-
 /**
  * Tracks whether the USER has moved the map away from the view the app last set (fit, pan to a
- * restaurant, "Search this area"). Idle events within SETTLE_MS of an app-driven change adopt the new
- * view as the baseline; later idle events are compared against it (`viewportMoved`). A plain
- * external store (subscribe / getSnapshot) so React reads `moved` without effect-driven setState.
+ * restaurant). Causal, not clock-based:
+ *
+ *  - Before every app-driven camera call (`fitBounds`, `panTo`, `setCenter`, `setZoom`) the app calls
+ *    `programmatic()`. The NEXT `idle` is then app-driven: it is adopted as the baseline, whenever it
+ *    arrives (a real map fires it after animation and tile load, often > 1s later). Later idles are
+ *    compared with that baseline (`viewportMoved`).
+ *  - `dragstart`, and `zoom_changed` while no app-driven change is pending (wheel / pinch / zoom
+ *    buttons), are definite user moves: `moved` becomes true at once, independent of idle timing, and
+ *    any pending app-driven flag is dropped (the user took over).
+ *
+ * Known limit: an app call that changes nothing produces no idle, so its flag stays pending until the
+ * next idle or user drag; a wheel/pinch zoom in that state is read as app-driven (a drag is not).
+ *
+ * A plain external store (subscribe / getSnapshot) so React reads `moved` without effect-driven setState.
  */
 export class ViewTracker {
   private baseline: BoundsLiteral | null = null;
-  private quietUntil = 0;
+  private pending: "fit" | "resize" | null = null;
   private movedFlag = false;
-  private timer: ReturnType<typeof setTimeout> | undefined;
+  /** The user gestured since the app last framed the map: stays moved until the app frames it again. */
+  private gestured = false;
   private readonly listeners = new Set<() => void>();
-  /** The element carrying `data-view="settling|settled"` (the test hook that says when the window has passed). */
-  private host: HTMLElement | null = null;
-  attach(el: HTMLElement | null): void {
-    this.host = el;
-  }
 
   subscribe = (fn: () => void): (() => void) => {
     this.listeners.add(fn);
@@ -33,43 +37,63 @@ export class ViewTracker {
     for (const l of this.listeners) l();
   }
 
-  /** Call before the app moves or resizes the view. */
+  /** Call right before the app moves the camera on purpose; the map is no longer "user moved". */
   programmatic(): void {
-    this.quietUntil = Date.now() + SETTLE_MS;
+    this.pending = "fit";
+    this.gestured = false;
     this.setMoved(false);
-    if (this.host) this.host.dataset["view"] = "settling";
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => {
-      if (this.host) this.host.dataset["view"] = "settled";
-    }, SETTLE_MS + 20);
   }
 
-  /** A resize alone must not look like a user move, but keeps the current `moved` state. */
+  /** The pane was resized: the resulting idle is app-driven but must not forget a user move. */
   resized(): void {
-    const keep = this.movedFlag;
-    this.programmatic();
-    this.setMoved(keep);
+    if (this.pending === null) this.pending = "resize";
+  }
+
+  /** `dragstart` (or any other unmistakable user gesture). */
+  userGesture(): void {
+    this.pending = null;
+    this.gestured = true;
+    this.setMoved(true);
+  }
+
+  /** `zoom_changed`: the user's unless the app caused it. */
+  zoomChanged(): void {
+    if (this.pending === null) this.userGesture();
   }
 
   /** The map went idle at `b`. */
   idle(b: BoundsLiteral): void {
-    if (Date.now() < this.quietUntil || this.baseline === null) {
+    const p = this.pending;
+    this.pending = null;
+    if (p === "fit") {
+      this.baseline = b;
+      this.setMoved(false);
+      return;
+    }
+    if (p === "resize") {
+      if (!this.movedFlag) this.baseline = b; // keep the user's baseline when they have moved the map
+      return;
+    }
+    if (this.gestured) return; // a late idle must not undo a definite user move
+    if (this.baseline === null) {
       this.baseline = b;
       return;
     }
-    this.setMoved(viewportMoved(this.baseline, b));
+    this.setMoved(viewportMoved(this.baseline, b)); // e.g. keyboard panning, which fires no dragstart
   }
 
-  /** Adopt `b` as the view the app set (Search this area). */
+  /** Adopt `b` as the view the app set ("Search this area": the user's box becomes the baseline). */
   adopt(b: BoundsLiteral): void {
     this.baseline = b;
-    this.programmatic();
+    this.pending = null;
+    this.gestured = false;
+    this.setMoved(false);
   }
 
   reset(): void {
-    clearTimeout(this.timer);
     this.baseline = null;
-    this.quietUntil = 0;
+    this.pending = null;
+    this.gestured = false;
     this.setMoved(false);
   }
 }

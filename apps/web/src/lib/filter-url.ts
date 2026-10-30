@@ -271,3 +271,18 @@ export function clearMapArea(state: BrowseState): BrowseState {
   void _b;
   return { ...state, filters: rest };
 }
+
+/** What "Search this area" replaces in this state (only what is actually set), in reading order. */
+export function mapAreaDrops(state: BrowseState): string[] {
+  const out: string[] = [];
+  if (state.filters.areas?.length) out.push("Area");
+  if (state.filters.city !== undefined && state.filters.city.trim() !== "") out.push("City");
+  if (state.nearMe) out.push("Near me");
+  return out;
+}
+
+/** "Area", "Area and City", "Area, City and Near me". */
+export function joinList(items: readonly string[]): string {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}

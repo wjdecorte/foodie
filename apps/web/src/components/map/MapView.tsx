@@ -16,13 +16,21 @@ const PAN_ZOOM = 13;
 
 type LoadState = { status: "idle" } | { status: "loading" } | { status: "ready"; libs: MapsLibs } | { status: "error" };
 
-/** Loads Google Maps once the pane is visible; never loads without a key. */
-function useMapsLibs(visible: boolean): LoadState {
+/**
+ * Loads Google Maps once the pane is visible; never loads without a key. A failed load is retried
+ * when the pane is shown again (phone tab) or by `retry`. Google reports a rejected key by calling
+ * the global `gm_authFailure`; the handler lives only while this hook is mounted.
+ */
+function useMapsLibs(visible: boolean): { lib: LoadState; authFailed: boolean; retry: () => void } {
   const [state, setState] = useState<LoadState>({ status: "idle" });
+  const [authFailed, setAuthFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const wanted = visible && MAPS_KEY !== "";
   useEffect(() => {
     if (!wanted) return;
     let alive = true;
+    const w = window as unknown as { gm_authFailure?: () => void };
+    w.gm_authFailure = () => alive && setAuthFailed(true);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- starting a load
     setState((s) => (s.status === "ready" ? s : { status: "loading" }));
     loadMapsLibs(MAPS_KEY).then(
@@ -31,9 +39,11 @@ function useMapsLibs(visible: boolean): LoadState {
     );
     return () => {
       alive = false;
+      delete w.gm_authFailure;
     };
-  }, [wanted]);
-  return state;
+  }, [wanted, attempt]);
+  const retry = () => setAttempt((n) => n + 1);
+  return { lib: state, authFailed, retry };
 }
 
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -68,7 +78,7 @@ export interface MapViewProps {
  * the map until filters change; "Search this area" offers the visible box as the `bounds` filter.
  */
 export function MapView({ items, ready, queryKey, boundsActive, visible, selectedId, panToken, onToggle, onSearchArea, className = "" }: MapViewProps) {
-  const lib = useMapsLibs(visible);
+  const { lib, authFailed, retry } = useMapsLibs(visible);
   const containerRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<google.maps.Map | null>(null);
   const layerRef = useRef<MarkerLayer | null>(null);
@@ -107,6 +117,9 @@ export function MapView({ items, ready, queryKey, boundsActive, visible, selecte
       });
       created = m;
       layerRef.current = new MarkerLayer(libs.AdvancedMarkerElement, m, (id) => onToggleRef.current(id));
+      // User moves are recognised causally (see ViewTracker), not by timing.
+      handles.push(m.addListener("dragstart", () => tracker.userGesture()));
+      handles.push(m.addListener("zoom_changed", () => tracker.zoomChanged()));
       handles.push(
         m.addListener("idle", () => {
           const b = m.getBounds()?.toJSON();
@@ -126,13 +139,13 @@ export function MapView({ items, ready, queryKey, boundsActive, visible, selecte
         wasEmpty = empty;
       });
       ro.observe(el);
-      tracker.programmatic();
-      setMap(m);
+      setMap(m); // the first fit (below) is what marks the camera app-driven; the creation idle just baselines
     }, 0);
     return () => {
       clearTimeout(timer);
       ro?.disconnect();
       for (const h of handles) h.remove();
+      if (created) google.maps.event?.clearInstanceListeners(created);
       layerRef.current?.dispose();
       layerRef.current = null;
       if (created) {
@@ -144,9 +157,11 @@ export function MapView({ items, ready, queryKey, boundsActive, visible, selecte
     };
   }, [libs, tracker]);
 
-  // Markers follow the listed results.
+  // Markers follow the listed results. While a refetch is in flight the current markers stay (no flicker);
+  // they are diffed by id when the new page arrives.
   useEffect(() => {
-    layerRef.current?.sync(ready ? markers : [], selectedId);
+    if (!ready) return;
+    layerRef.current?.sync(markers, selectedId);
   }, [map, markers, ready, selectedId]);
 
   // Clearing the Map area refits to the widened results; setting it does not (see withoutBounds).
@@ -175,9 +190,10 @@ export function MapView({ items, ready, queryKey, boundsActive, visible, selecte
     if (!m) return;
     tracker.programmatic();
     const to = { lat: m.lat, lng: m.lng };
+    // Zoom first: a setZoom right after panTo would cancel the pan.
+    if ((map.getZoom() ?? 0) < PAN_ZOOM) map.setZoom(PAN_ZOOM);
     if (prefersReducedMotion()) map.setCenter(to);
     else map.panTo(to);
-    if ((map.getZoom() ?? 0) < PAN_ZOOM) map.setZoom(PAN_ZOOM);
   }, [map, panToken, selectedId, markers, tracker]);
 
   function searchThisArea() {
@@ -189,11 +205,10 @@ export function MapView({ items, ready, queryKey, boundsActive, visible, selecte
 
   const noKey = MAPS_KEY === "";
   const failed = lib.status === "error";
+  const unavailable = noKey || failed || authFailed;
   return (
     <section
       aria-label="Map"
-      ref={(el) => tracker.attach(el)}
-      data-view="settled"
       className={`relative min-h-0 bg-surface-sunken ${className}`}
     >
       {/* Google draws its own controls and attribution inside this element; nothing covers them. */}
@@ -201,7 +216,7 @@ export function MapView({ items, ready, queryKey, boundsActive, visible, selecte
         <div ref={containerRef} className="size-full" />
       </div>
 
-      {(noKey || failed) && (
+      {unavailable && (
         <div className="absolute inset-0 grid place-items-center p-6">
           <p
             role="status"
@@ -209,13 +224,24 @@ export function MapView({ items, ready, queryKey, boundsActive, visible, selecte
           >
             <MapPinIcon className="mt-0.5 size-5 shrink-0" />
             <span>
-              <strong>Map unavailable</strong>: {noKey ? "no Google Maps key configured." : "Google Maps did not load."} The list still works.
+              <strong>Map unavailable</strong>:{" "}
+              {noKey
+                ? "no Google Maps key configured."
+                : authFailed
+                  ? "the Google Maps key was rejected."
+                  : "Google Maps failed to load."}{" "}
+              The list still works.
+              {failed && !authFailed && (
+                <button type="button" className="ak-btn ak-btn-page f-page mt-3 block text-sm" onClick={retry}>
+                  Try again
+                </button>
+              )}
             </span>
           </p>
         </div>
       )}
 
-      {!noKey && !failed && lib.status !== "ready" && visible && (
+      {!unavailable && lib.status !== "ready" && visible && (
         <p role="status" className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-sm text-ink-muted">
           Loading map…
         </p>

@@ -56,3 +56,23 @@ Key setup (Google Cloud console): enable **Maps JavaScript API** (and **Places A
 Behaviour notes: the script loads on the client only, only when a key exists and the map pane is on screen (from `md` up immediately; on phones the first time the Map tab opens), through `@googlemaps/js-api-loader`'s `setOptions` / `importLibrary` (`maps`, `marker`). One marker per loaded result (the page size caps the count; no clustering in v1). Nothing from Google is stored; Google's own attribution and controls are left untouched.
 
 The e2e suite replaces the Maps script with a fake (`e2e/fake-google-maps.ts`, served via `page.route` for `https://maps.googleapis.com/maps/api/js*`), so it never touches Google.
+
+Map ID and colour scheme: `AdvancedMarkerElement` needs a Map ID, and the `marker` library and the `colorScheme: "FOLLOW_SYSTEM"` option only take effect for a **vector** Map ID whose style supports them. `FOLLOW_SYSTEM` follows the operating system's light/dark setting (there is no manual theme toggle in the app). `DEMO_MAP_ID` is for development only: create a real vector Map ID in the Google Cloud console for production.
+
+Failure handling: if the script cannot load, the pane says "Map unavailable: Google Maps failed to load" with a "Try again" button (on phones, reopening the Map tab also retries). If Google rejects the key it calls the global `gm_authFailure`; the app shows "Map unavailable: the Google Maps key was rejected" (Google also paints its own error overlay). The handler is installed while the map pane is mounted and removed on unmount. The list always keeps working.
+
+Markers use the documented clickable-marker API (`gmpClickable: true`, `title`, the `gmp-click` event); Google gives the marker element `role="button"` and `tabindex="0"`.
+
+### Manual check with a real key
+
+The e2e fake cannot prove how the real API behaves, so check these once with a real key (and again after upgrading the loader):
+
+- [ ] The map loads with Google's attribution and controls visible (nothing covers them).
+- [ ] Clicking a marker selects it (yellow with the check mark), the row scrolls into view and shows "Selected"; clicking again clears it.
+- [ ] Tab reaches the markers; Enter and Space select; the white focus ring is fully visible and not clipped.
+- [ ] "Show on map" pans and zooms (no cancelled pan); the map is not treated as user-moved afterwards.
+- [ ] "Search this area" appears only after a real drag, wheel zoom or pinch, never just from loading, filtering, resizing or "Show on map"; a drag soon after the first load also shows it.
+- [ ] Phone: the map loads only when the Map tab is first opened and re-fits when the tab is shown again.
+- [ ] Switch the OS to dark: the map follows (vector Map ID) and the markers stay legible.
+- [ ] Authentication failure: use a key with the wrong referrer; the notice "the Google Maps key was rejected" shows and the list works.
+- [ ] Block `maps.googleapis.com`: the notice "failed to load" and "Try again" show; unblock and retry works.
