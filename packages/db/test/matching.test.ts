@@ -1,0 +1,374 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { eq, sql } from "drizzle-orm";
+import {
+  ProviderQuotaError,
+  ProviderRequestError,
+  ProviderSchemaError,
+  ProviderTimeoutError,
+  type MatchCandidate,
+  type MatchProvider,
+} from "@askkevin/providers";
+import { schema, type Db } from "../src/index.ts";
+import { runMatching } from "../src/matching.ts";
+import { createTestDb } from "./harness.ts";
+
+const { establishment, matchReview } = schema;
+const DAY = 86_400_000;
+const NOW = new Date("2026-10-29T12:00:00Z");
+const daysAgo = (d: number) => new Date(NOW.getTime() - d * DAY);
+
+let db: Db;
+let close: () => Promise<void>;
+beforeAll(async () => {
+  ({ db, close } = await createTestDb());
+});
+afterAll(async () => {
+  await close?.();
+});
+beforeEach(async () => {
+  await db.delete(establishment); // cascades match_review
+});
+
+let n = 0;
+async function seed(over: Partial<typeof establishment.$inferInsert> = {}) {
+  n += 1;
+  const [row] = await db
+    .insert(establishment)
+    .values({
+      dphId: `dph-${n}`,
+      name: "LUIGIS TRATTORIA",
+      address: "123 CANTON ST",
+      city: "ROSWELL",
+      county: "Fulton",
+      lat: null,
+      lng: null,
+      ...over,
+    })
+    .returning();
+  return row!;
+}
+const load = async (id: string) => (await db.select().from(establishment).where(eq(establishment.id, id)))[0]!;
+
+function cand(over: Partial<MatchCandidate> = {}): MatchCandidate {
+  return {
+    id: "g-luigis",
+    name: "Luigi's Trattoria",
+    address: "123 Canton St, Roswell, GA 30075, USA",
+    lat: 34.0232,
+    lng: -84.3616,
+    types: ["italian_restaurant", "restaurant", "food", "establishment"],
+    primaryType: "italian_restaurant",
+    businessStatus: "OPERATIONAL",
+    ...over,
+  };
+}
+
+interface Fake extends MatchProvider {
+  searches: { name: string; address: string }[];
+  lookups: string[];
+}
+type SearchFn = (q: { name: string; address: string }) => MatchCandidate[] | Promise<MatchCandidate[]>;
+type LookupFn = (id: string) => MatchCandidate | null | Promise<MatchCandidate | null>;
+function fake(search: SearchFn = () => [cand()], lookup: LookupFn = () => null): Fake {
+  const f: Fake = {
+    searches: [],
+    lookups: [],
+    async search(q) {
+      f.searches.push({ name: q.name, address: q.address });
+      return search(q);
+    },
+    async lookup(id) {
+      f.lookups.push(id);
+      return lookup(id);
+    },
+  };
+  return f;
+}
+const run = (google: MatchProvider, extra: Partial<Parameters<typeof runMatching>[0]> = {}) =>
+  runMatching({ db, google, now: NOW, ...extra });
+const zero = { matched: 0, queued: 0, rejected: 0, refreshed: 0, cleared: 0, errors: 0 };
+
+describe("matching", () => {
+  it("stores a confident match with id, confidence, coordinates and timestamps", async () => {
+    const e = await seed();
+    const g = fake();
+    const r = await run(g);
+    expect(r).toEqual({ ...zero, matched: 1 });
+    const row = await load(e.id);
+    expect(row.googlePlaceId).toBe("g-luigis");
+    expect(row.matchConfidence).toBeGreaterThanOrEqual(0.85);
+    expect(row.lat).toBeCloseTo(34.0232, 6);
+    expect(row.lng).toBeCloseTo(-84.3616, 6);
+    expect(row.coordsRefreshedAt).toEqual(NOW);
+    expect(row.matchAttemptedAt).toEqual(NOW);
+    // DPH rows have no coordinates, so the query is name + "street, city, GA"
+    expect(g.searches).toEqual([{ name: "LUIGIS TRATTORIA", address: "123 CANTON ST, ROSWELL, GA" }]);
+    expect(await db.select().from(matchReview)).toHaveLength(0);
+  });
+
+  it("queues a below-threshold match: review rows, no id, coordinates stay NULL", async () => {
+    const e = await seed();
+    const near = cand({ id: "g-near", name: "Luigi's Pizza & Pasta Bar", address: "123 Canton St, Roswell, GA" });
+    const other = cand({ id: "g-other", name: "Midnight Taqueria", address: "123 Canton St, Roswell, GA" });
+    const farAway = cand({ id: "g-far", name: "Luigi's Trattoria", address: "900 Alpharetta Hwy, Roswell, GA" });
+    const r = await run(fake(() => [near, other, farAway]));
+    expect(r).toEqual({ ...zero, queued: 1 });
+    const row = await load(e.id);
+    expect(row.googlePlaceId).toBeNull();
+    expect(row.matchConfidence).toBeNull();
+    expect(row.lat).toBeNull();
+    expect(row.lng).toBeNull();
+    expect(row.coordsRefreshedAt).toBeNull();
+    expect(row.matchAttemptedAt).toEqual(NOW);
+    const reviews = await db.select().from(matchReview).where(eq(matchReview.establishmentId, e.id));
+    expect(reviews.map((x) => x.candidateId).sort()).toEqual(["g-far", "g-near", "g-other"]);
+    for (const rv of reviews) {
+      expect(rv.provider).toBe("google");
+      expect(rv.status).toBe("pending");
+      expect(rv.score).toBeGreaterThanOrEqual(0.5);
+      expect(rv.score).toBeLessThan(0.85);
+    }
+  });
+
+  it("keeps only the best three review candidates", async () => {
+    const e = await seed();
+    const cs = ["a", "b", "c", "d", "e"].map((x) =>
+      cand({ id: `g-${x}`, name: `Midnight Taqueria ${x}`, address: "123 Canton St, Roswell, GA" }),
+    );
+    // all name-mismatched at the exact address: score 0.5 + 0.5*nameSim, between 0.5 and the threshold
+    const r = await run(fake(() => cs));
+    expect(r.queued).toBe(1);
+    const reviews = await db.select().from(matchReview).where(eq(matchReview.establishmentId, e.id));
+    expect(reviews).toHaveLength(3);
+  });
+
+  it("does not re-query within retryAfterDays and never duplicates review rows", async () => {
+    const e = await seed();
+    const mid = cand({ id: "g-mid", name: "Midnight Taqueria", address: "123 Canton St, Roswell, GA" });
+    const g = fake(() => [mid]);
+    await run(g);
+    expect(g.searches).toHaveLength(1);
+    const again = await run(g, { now: new Date(NOW.getTime() + 5 * DAY) });
+    expect(again).toEqual(zero);
+    expect(g.searches).toHaveLength(1);
+    // after the retry window it is queried again, and ON CONFLICT DO NOTHING keeps one row
+    const later = await run(g, { now: new Date(NOW.getTime() + 31 * DAY) });
+    expect(later.queued).toBe(1);
+    expect(g.searches).toHaveLength(2);
+    expect(await db.select().from(matchReview).where(eq(matchReview.establishmentId, e.id))).toHaveLength(1);
+    expect((await load(e.id)).matchAttemptedAt).toEqual(new Date(NOW.getTime() + 31 * DAY));
+  });
+
+  it("honors a custom retryAfterDays", async () => {
+    await seed();
+    const g = fake(() => []);
+    await run(g);
+    await run(g, { now: new Date(NOW.getTime() + 3 * DAY), retryAfterDays: 2 });
+    expect(g.searches).toHaveLength(2);
+  });
+
+  it("rejects non-food, closed and wrong candidates", async () => {
+    const e = await seed();
+    const school = cand({ id: "g-school", types: ["school", "establishment"], primaryType: "school" });
+    const grocery = cand({ id: "g-grocery", types: ["supermarket", "grocery_store", "food"], primaryType: "supermarket" });
+    const closed = cand({ id: "g-closed", businessStatus: "CLOSED_PERMANENTLY" });
+    const wrong = cand({ id: "g-wrong", name: "Zebra Hardware", address: "9 Elm St, Roswell, GA" });
+    const r = await run(fake(() => [school, grocery, closed, wrong]));
+    expect(r).toEqual({ ...zero, rejected: 1 });
+    const row = await load(e.id);
+    expect(row.googlePlaceId).toBeNull();
+    expect(row.matchAttemptedAt).toEqual(NOW);
+    expect(await db.select().from(matchReview)).toHaveLength(0);
+  });
+
+  it("an empty result is rejected and stamped", async () => {
+    const e = await seed();
+    expect(await run(fake(() => []))).toEqual({ ...zero, rejected: 1 });
+    expect((await load(e.id)).matchAttemptedAt).toEqual(NOW);
+  });
+
+  it("a candidate claimed by another establishment goes to review instead", async () => {
+    const owner = await seed({ name: "LUIGIS TRATTORIA", dphId: "owner", googlePlaceId: "g-luigis", coordsRefreshedAt: NOW });
+    const dup = await seed({ name: "LUIGIS TRATTORIA", dphId: "dup" });
+    const r = await run(fake(() => [cand()]));
+    expect(r.matched).toBe(0);
+    expect(r.queued).toBe(1);
+    expect((await load(dup.id)).googlePlaceId).toBeNull();
+    expect((await load(owner.id)).googlePlaceId).toBe("g-luigis");
+    const reviews = await db.select().from(matchReview).where(eq(matchReview.establishmentId, dup.id));
+    expect(reviews.map((x) => x.candidateId)).toEqual(["g-luigis"]);
+  });
+
+  it("two unmatched establishments competing for one candidate: the first wins, the second is queued", async () => {
+    const a = await seed({ dphId: "a" });
+    const b = await seed({ dphId: "b" });
+    const r = await run(fake(() => [cand()]));
+    expect(r.matched).toBe(1);
+    expect(r.queued).toBe(1);
+    const rows = [await load(a.id), await load(b.id)];
+    expect(rows.filter((x) => x.googlePlaceId === "g-luigis")).toHaveLength(1);
+  });
+
+  it("respects limit, ordered by id", async () => {
+    const rows = [];
+    for (let i = 0; i < 4; i++) rows.push(await seed({ dphId: `l${i}`, name: `PLACE ${i}` }));
+    const g = fake(() => []);
+    const r = await run(g, { limit: 2 });
+    expect(r.rejected).toBe(2);
+    const expected = rows.map((x) => x.id).sort().slice(0, 2);
+    const attempted = (await db.select().from(establishment)).filter((x) => x.matchAttemptedAt).map((x) => x.id).sort();
+    expect(attempted).toEqual(expected);
+    // next run picks up the rest
+    const r2 = await run(g, { limit: 2 });
+    expect(r2.rejected).toBe(2);
+    expect(g.searches).toHaveLength(4);
+  });
+
+  it("skips establishments that already have a Google id", async () => {
+    await seed({ googlePlaceId: "g-has", coordsRefreshedAt: NOW });
+    const g = fake();
+    expect(await run(g)).toEqual(zero);
+    expect(g.searches).toHaveLength(0);
+  });
+});
+
+describe("coordinate refresh", () => {
+  it("updates stale rows and leaves fresh rows alone", async () => {
+    const stale = await seed({ dphId: "stale", googlePlaceId: "g-stale", lat: 1, lng: 2, coordsRefreshedAt: daysAgo(29), matchConfidence: 0.9 });
+    const fresh = await seed({ dphId: "fresh", googlePlaceId: "g-fresh", lat: 1, lng: 2, coordsRefreshedAt: daysAgo(27), matchConfidence: 0.9 });
+    const never = await seed({ dphId: "never", googlePlaceId: "g-never", lat: 1, lng: 2, coordsRefreshedAt: null, matchConfidence: 0.9 });
+    const g = fake(
+      () => [],
+      (id) => cand({ id, lat: 34.5, lng: -84.5 }),
+    );
+    const r = await run(g);
+    expect(r).toEqual({ ...zero, refreshed: 2 });
+    expect(g.lookups.sort()).toEqual(["g-never", "g-stale"]);
+    for (const e of [stale, never]) {
+      const row = await load(e.id);
+      expect(row.lat).toBeCloseTo(34.5, 6);
+      expect(row.lng).toBeCloseTo(-84.5, 6);
+      expect(row.coordsRefreshedAt).toEqual(NOW);
+      expect(row.googlePlaceId).toBe(e.googlePlaceId);
+      expect(row.matchConfidence).toBeCloseTo(0.9, 5);
+    }
+    const f = await load(fresh.id);
+    expect(f.lat).toBe(1);
+    expect(f.coordsRefreshedAt).toEqual(daysAgo(27));
+  });
+
+  it("honors a custom refreshAfterDays", async () => {
+    await seed({ googlePlaceId: "g-x", lat: 1, lng: 2, coordsRefreshedAt: daysAgo(10) });
+    const g = fake(() => [], (id) => cand({ id }));
+    expect((await run(g, { refreshAfterDays: 7 })).refreshed).toBe(1);
+  });
+
+  it("a null lookup clears the match and re-queues it for matching", async () => {
+    const e = await seed({
+      googlePlaceId: "g-gone",
+      matchConfidence: 0.9,
+      lat: 1,
+      lng: 2,
+      coordsRefreshedAt: daysAgo(40),
+      matchAttemptedAt: daysAgo(40),
+    });
+    const r = await run(fake(() => [cand({ id: "g-other", name: "Zebra Hardware", address: "9 Elm St" })], () => null));
+    // cleared rows are not re-matched in the same run
+    expect(r).toEqual({ ...zero, cleared: 1 });
+    const row = await load(e.id);
+    expect(row.googlePlaceId).toBeNull();
+    expect(row.matchConfidence).toBeNull();
+    expect(row.lat).toBeNull();
+    expect(row.lng).toBeNull();
+    expect(row.coordsRefreshedAt).toBeNull();
+    expect(row.matchAttemptedAt).toBeNull();
+    // the next run re-matches it
+    const g = fake();
+    const r2 = await run(g);
+    expect(r2.matched).toBe(1);
+    expect((await load(e.id)).googlePlaceId).toBe("g-luigis");
+  });
+
+  it("a permanently closed place is cleared too", async () => {
+    const e = await seed({ googlePlaceId: "g-closed", lat: 1, lng: 2, coordsRefreshedAt: daysAgo(40) });
+    const r = await run(fake(() => [], () => cand({ id: "g-closed", businessStatus: "CLOSED_PERMANENTLY" })));
+    expect(r.cleared).toBe(1);
+    expect((await load(e.id)).googlePlaceId).toBeNull();
+  });
+});
+
+describe("errors", () => {
+  it("a quota error stops the run gracefully and keeps earlier work", async () => {
+    const a = await seed({ dphId: "q1" });
+    const b = await seed({ dphId: "q2" });
+    const c = await seed({ dphId: "q3" });
+    const [first, second, third] = [a, b, c].sort((x, y) => (x.id < y.id ? -1 : 1));
+    let calls = 0;
+    const g = fake(() => {
+      calls++;
+      if (calls === 2) throw new ProviderQuotaError("quota", 429);
+      return [cand({ id: `g-${calls}` })];
+    });
+    const r = await run(g);
+    expect(r).toEqual({ ...zero, matched: 1 });
+    expect(g.searches).toHaveLength(2);
+    expect((await load(first!.id)).googlePlaceId).toBe("g-1");
+    expect((await load(second!.id)).matchAttemptedAt).toBeNull();
+    expect((await load(third!.id)).matchAttemptedAt).toBeNull();
+  });
+
+  it("a timeout stops the run gracefully, including during refresh (no matching afterwards)", async () => {
+    await seed({ dphId: "t1", googlePlaceId: "g-t", coordsRefreshedAt: daysAgo(60) });
+    const unmatched = await seed({ dphId: "t2" });
+    const g = fake(
+      () => [cand()],
+      () => {
+        throw new ProviderTimeoutError("timeout");
+      },
+    );
+    const r = await run(g);
+    expect(r).toEqual(zero);
+    expect(g.searches).toHaveLength(0);
+    expect((await load(unmatched.id)).matchAttemptedAt).toBeNull();
+  });
+
+  it("a schema error counts as an error, is retried next run, and the run continues", async () => {
+    const a = await seed({ dphId: "s1" });
+    const b = await seed({ dphId: "s2" });
+    const [first, second] = [a, b].sort((x, y) => (x.id < y.id ? -1 : 1));
+    let broken = true;
+    const g = fake((q) => {
+      if (broken && first!.name === q.name && g.searches.length === 1) throw new ProviderSchemaError("shape", "x");
+      return [cand({ id: `g-${g.searches.length}` })];
+    });
+    const r = await run(g);
+    expect(r).toEqual({ ...zero, matched: 1, errors: 1 });
+    expect((await load(first!.id)).matchAttemptedAt).toBeNull();
+    expect((await load(second!.id)).googlePlaceId).not.toBeNull();
+    broken = false;
+    const r2 = await run(g, { now: new Date(NOW.getTime() + 1000) });
+    expect(r2.matched + r2.queued).toBe(1);
+    expect((await load(first!.id)).matchAttemptedAt).not.toBeNull();
+  });
+
+  it("a request error during refresh counts as an error and leaves the row untouched", async () => {
+    const e = await seed({ googlePlaceId: "g-r", lat: 1, lng: 2, coordsRefreshedAt: daysAgo(60) });
+    const r = await run(fake(() => [], () => { throw new ProviderRequestError("500", 500); }));
+    expect(r).toEqual({ ...zero, errors: 1 });
+    const row = await load(e.id);
+    expect(row.googlePlaceId).toBe("g-r");
+    expect(row.coordsRefreshedAt).toEqual(daysAgo(60));
+  });
+
+  it("rethrows unexpected non-provider errors", async () => {
+    await seed();
+    await expect(run(fake(() => { throw new TypeError("bug"); }))).rejects.toThrow("bug");
+    await seed({ googlePlaceId: "g-b", coordsRefreshedAt: daysAgo(60) });
+    await expect(run(fake(() => [], () => { throw new RangeError("bug2"); }))).rejects.toThrow("bug2");
+  });
+});
+
+it("sanity: the unique google_place_id index exists", async () => {
+  const res = await db.execute(sql`select indexname from pg_indexes where indexname = 'establishment_google_place_id_uq'`);
+  expect(res.rows).toHaveLength(1);
+});

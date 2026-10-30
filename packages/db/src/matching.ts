@@ -1,0 +1,212 @@
+// Google matching for DPH establishments (spec 4.1, 7.5).
+//
+// Two phases per run, each bounded by `limit`:
+//  1. Coordinate refresh. Google's terms let us store coordinates for at most 30 days, so any
+//     matched row whose coords_refreshed_at is NULL or older than `refreshAfterDays` (28) is
+//     re-read with Place Details. A place that is gone (404) or CLOSED_PERMANENTLY has its
+//     match cleared and match_attempted_at reset so it is re-matched on the next run.
+//  2. Matching. Unmatched rows never tried (or last tried > `retryAfterDays` ago) are searched
+//     by name + street address (DPH rows have no coordinates). The best food-place candidate
+//     scores >= MATCH_THRESHOLD => stored; best >= REVIEW_MIN => top three go to match_review;
+//     otherwise rejected. Every outcome stamps match_attempted_at so rows are not re-queried
+//     every run, except provider errors, which leave it untouched so the row is retried.
+//
+// Quota/timeout errors end the run quietly (progress so far is kept); anything that is not a
+// ProviderError is a bug and is rethrown.
+import {
+  isFoodPlace,
+  MATCH_THRESHOLD,
+  matchScore,
+  ProviderError,
+  ProviderQuotaError,
+  ProviderTimeoutError,
+  type MatchCandidate,
+  type MatchProvider,
+} from "@askkevin/providers";
+import { and, asc, eq, isNotNull, isNull, lt, notInArray, or, sql } from "drizzle-orm";
+import type { Db } from "./client.ts";
+import { establishment, matchReview } from "./schema.ts";
+
+const DAY_MS = 86_400_000;
+/** Lowest score worth a human look. */
+export const REVIEW_MIN = 0.5;
+const REVIEW_MAX_CANDIDATES = 3;
+const PG_UNIQUE_VIOLATION = "23505";
+
+export interface RunMatchingDeps {
+  db: Db;
+  google: MatchProvider;
+  now: Date;
+  limit?: number;
+  refreshAfterDays?: number;
+  retryAfterDays?: number;
+}
+
+export interface RunMatchingResult {
+  matched: number;
+  queued: number;
+  rejected: number;
+  refreshed: number;
+  cleared: number;
+  errors: number;
+}
+
+function uniqueViolation(e: unknown): boolean {
+  const err = e as { code?: string; cause?: { code?: string } };
+  return (err.cause?.code ?? err.code) === PG_UNIQUE_VIOLATION;
+}
+
+export async function runMatching(deps: RunMatchingDeps): Promise<RunMatchingResult> {
+  const { db, google, now } = deps;
+  const limit = deps.limit ?? 100;
+  const refreshBefore = new Date(now.getTime() - (deps.refreshAfterDays ?? 28) * DAY_MS);
+  const retryBefore = new Date(now.getTime() - (deps.retryAfterDays ?? 30) * DAY_MS);
+  const result: RunMatchingResult = { matched: 0, queued: 0, rejected: 0, refreshed: 0, cleared: 0, errors: 0 };
+  const clearedNow: string[] = [];
+
+  /** Runs one establishment's work; returns false when the whole run must stop. */
+  async function guarded(work: () => Promise<void>): Promise<boolean> {
+    try {
+      await work();
+      return true;
+    } catch (e) {
+      if (e instanceof ProviderQuotaError || e instanceof ProviderTimeoutError) return false;
+      if (e instanceof ProviderError) {
+        result.errors++;
+        return true;
+      }
+      throw e;
+    }
+  }
+
+  // Phase 1: coordinate refresh.
+  const stale = await db
+    .select({ id: establishment.id, placeId: establishment.googlePlaceId })
+    .from(establishment)
+    .where(
+      and(
+        isNotNull(establishment.googlePlaceId),
+        or(isNull(establishment.coordsRefreshedAt), lt(establishment.coordsRefreshedAt, refreshBefore)),
+      ),
+    )
+    .orderBy(asc(establishment.id))
+    .limit(limit);
+
+  for (const row of stale) {
+    const ok = await guarded(async () => {
+      const found = await google.lookup(row.placeId!);
+      if (found && found.businessStatus !== "CLOSED_PERMANENTLY") {
+        await db
+          .update(establishment)
+          .set({ lat: found.lat, lng: found.lng, coordsRefreshedAt: now, updatedAt: now })
+          .where(eq(establishment.id, row.id));
+        result.refreshed++;
+      } else {
+        await db
+          .update(establishment)
+          .set({
+            googlePlaceId: null,
+            matchConfidence: null,
+            lat: null,
+            lng: null,
+            coordsRefreshedAt: null,
+            matchAttemptedAt: null,
+            updatedAt: now,
+          })
+          .where(eq(establishment.id, row.id));
+        clearedNow.push(row.id);
+        result.cleared++;
+      }
+    });
+    if (!ok) return result;
+  }
+
+  // Phase 2: match unmatched establishments.
+  const todo = await db
+    .select({
+      id: establishment.id,
+      name: establishment.name,
+      address: establishment.address,
+      city: establishment.city,
+    })
+    .from(establishment)
+    .where(
+      and(
+        isNull(establishment.googlePlaceId),
+        or(isNull(establishment.matchAttemptedAt), lt(establishment.matchAttemptedAt, retryBefore)),
+        clearedNow.length > 0 ? notInArray(establishment.id, clearedNow) : undefined,
+      ),
+    )
+    .orderBy(asc(establishment.id))
+    .limit(limit);
+
+  for (const row of todo) {
+    const ok = await guarded(async () => {
+      const query = { name: row.name, address: `${row.address}, ${row.city}, GA` };
+      const candidates = await google.search(query);
+      const scored = candidates
+        .filter((c) => isFoodPlace(c) && c.businessStatus !== "CLOSED_PERMANENTLY")
+        .map((c) => ({ c, score: matchScore(query, c) }))
+        .sort((a, b) => b.score - a.score);
+      const best = scored[0];
+
+      if (best && best.score >= MATCH_THRESHOLD && (await assign(row.id, best.c, best.score))) {
+        result.matched++;
+        return;
+      }
+      const reviewable = scored.filter((s) => s.score >= REVIEW_MIN).slice(0, REVIEW_MAX_CANDIDATES);
+      if (reviewable.length === 0) {
+        await db.update(establishment).set({ matchAttemptedAt: now, updatedAt: now }).where(eq(establishment.id, row.id));
+        result.rejected++;
+        return;
+      }
+      await db.transaction(async (tx) => {
+        await tx
+          .insert(matchReview)
+          .values(
+            reviewable.map((s) => ({
+              establishmentId: row.id,
+              provider: "google" as const,
+              candidateId: s.c.id,
+              candidateName: s.c.name,
+              candidateAddress: s.c.address,
+              score: s.score,
+            })),
+          )
+          .onConflictDoNothing();
+        await tx.update(establishment).set({ matchAttemptedAt: now, updatedAt: now }).where(eq(establishment.id, row.id));
+      });
+      result.queued++;
+    });
+    if (!ok) return result;
+  }
+  return result;
+
+  /** One UPDATE; false when another establishment already owns the candidate id. */
+  async function assign(id: string, c: MatchCandidate, score: number): Promise<boolean> {
+    try {
+      const updated = await db
+        .update(establishment)
+        .set({
+          googlePlaceId: c.id,
+          matchConfidence: score,
+          lat: c.lat,
+          lng: c.lng,
+          coordsRefreshedAt: now,
+          matchAttemptedAt: now,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(establishment.id, id),
+            sql`NOT EXISTS (SELECT 1 FROM ${establishment} o WHERE o.google_place_id = ${c.id} AND o.id <> ${id})`,
+          ),
+        )
+        .returning({ id: establishment.id });
+      return updated.length > 0;
+    } catch (e) {
+      if (uniqueViolation(e)) return false; // lost a race for the same place id
+      throw e;
+    }
+  }
+}

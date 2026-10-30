@@ -13,6 +13,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -48,6 +49,8 @@ export const establishment = pgTable(
     yelpId: text("yelp_id"),
     matchConfidence: real("match_confidence"),
     coordsRefreshedAt: timestamp("coords_refreshed_at", { withTimezone: true }),
+    /** Last time the Google matcher looked at this row (match, queue or reject); drives retries. */
+    matchAttemptedAt: timestamp("match_attempted_at", { withTimezone: true }),
     /** DPH "Last Inspection Date" seen at the last ingest; drives inspection re-fetch. */
     dphLastInspectedOn: date("dph_last_inspected_on", { mode: "string" }),
     createdAt: createdAt(),
@@ -55,6 +58,9 @@ export const establishment = pgTable(
   },
   (t) => [
     index("establishment_location_gist").using("gist", t.location),
+    uniqueIndex("establishment_google_place_id_uq")
+      .on(t.googlePlaceId)
+      .where(sql`${t.googlePlaceId} IS NOT NULL`),
     index("establishment_area_idx").on(t.area),
     index("establishment_city_idx").on(t.city),
     index("establishment_county_idx").on(t.county),

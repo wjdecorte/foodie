@@ -4,3 +4,4 @@ export { migrate } from "./migrate.ts";
 export { queryCandidates, InvalidCursorError, type CandidateRow, type CandidatePage } from "./candidates.ts";
 export { runIngest, type RunIngestDeps, type RunIngestResult } from "./ingest.ts";
 export { createIngestHandler, type IngestHandlerDeps } from "./ingest-handler.ts";
+export { runMatching, REVIEW_MIN, type RunMatchingDeps, type RunMatchingResult } from "./matching.ts";
