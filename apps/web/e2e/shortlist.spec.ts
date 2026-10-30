@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { KEY, blockStorage, idOf, presetShortlist } from "./shortlist-helpers";
+import { KEY, blockStorage, idOf, makeLocalStorageUnwritable, presetShortlist } from "./shortlist-helpers";
 
 const rows = (page: Page) => page.getByRole("list", { name: "Restaurants" }).getByRole("listitem");
 const saved = (page: Page) => page.getByRole("list", { name: "Saved restaurants" }).getByRole("listitem");
@@ -63,20 +63,44 @@ test.describe("save and unsave", () => {
     await expect(btn.locator("svg")).toHaveCount(1);
   });
 
-  test("Label in Name: every Save/Saved control's accessible name starts with its visible text, in both states", async ({ page }) => {
+  test("Label in Name: the computed accessible name starts with the visible text, in both states, on rows, the Pick panel and the detail page", async ({ page, request }) => {
+    const startsWithVisible = async (controls: Locator) => {
+      const n = await controls.count();
+      expect(n).toBeGreaterThan(0);
+      for (let i = 0; i < n; i++) {
+        const c = controls.nth(i);
+        const visible = ((await c.textContent()) ?? "").trim();
+        await expect(c).toHaveAccessibleName(new RegExp(`^${visible}\\b`)); // Playwright's computed accessible name
+      }
+    };
     await page.goto("/?areas=forsyth");
-    const controls = page.getByTestId("save-button");
-    await expect(controls.first()).toBeVisible();
-    const check = () =>
-      controls.evaluateAll((els) =>
-        els.map((el) => ({ visible: (el.textContent ?? "").trim(), name: el.getAttribute("aria-label") ?? "" })).filter((c) => !c.name.toLowerCase().startsWith(c.visible.toLowerCase())),
-      );
-    expect(await controls.count()).toBeGreaterThan(3);
-    expect(await check()).toEqual([]);
-    for (let i = 0; i < 3; i++) await controls.nth(i).click();
-    await expect(page.getByTestId("save-button").filter({ hasText: "Saved" })).toHaveCount(3);
-    expect(await check()).toEqual([]);
-    expect(await controls.evaluateAll((els) => els.some((e) => e.hasAttribute("aria-pressed")))).toBe(false);
+    const rowsSave = page.getByRole("list", { name: "Restaurants" }).getByTestId("save-button");
+    await expect(rowsSave.first()).toBeVisible();
+    expect(await rowsSave.count()).toBeGreaterThan(3);
+    await startsWithVisible(rowsSave);
+    for (let i = 0; i < 3; i++) await rowsSave.nth(i).click();
+    await expect(rowsSave.filter({ hasText: "Saved" })).toHaveCount(3);
+    await startsWithVisible(rowsSave);
+    expect(await rowsSave.evaluateAll((els) => els.some((e) => e.hasAttribute("aria-pressed")))).toBe(false);
+
+    await page.getByRole("button", { name: "Pick one for me" }).click();
+    const pickSave = page.getByTestId("pick-panel").getByTestId("save-button");
+    await expect(pickSave).toBeVisible();
+    await startsWithVisible(pickSave);
+    await pickSave.click();
+    await expect(pickSave).toHaveText(/Saved|Save/);
+    await startsWithVisible(pickSave);
+
+    const id = await idOf(request, C);
+    await page.goto(`/restaurants/${id}`);
+    const detailSave = page.locator('[data-slot="save"]').getByTestId("save-button");
+    await expect(detailSave).toBeVisible();
+    await startsWithVisible(detailSave);
+    await detailSave.click(); // the other state (C may or may not already be among the saved rows)
+    await expect.poll(async () => (await detailSave.getAttribute("data-saved")) !== null).toBe(true);
+    await startsWithVisible(detailSave);
+    await detailSave.click();
+    await startsWithVisible(detailSave);
   });
 
   test("persists across a reload and shows on the detail page; unsaving there updates the list", async ({ page, request }) => {
@@ -136,6 +160,19 @@ test.describe("save and unsave", () => {
     await expect.poll(() => names(page)).toEqual([A]);
     expect(await page.evaluate((k) => JSON.parse(window.sessionStorage.getItem(k)!), KEY)).toEqual([id]);
     await expect(headerLink(page)).toHaveText("Shortlist (1)");
+  });
+
+  test("with localStorage readable but unwritable the saves land in sessionStorage and survive a full navigation", async ({ page, request }) => {
+    await makeLocalStorageUnwritable(page);
+    await page.goto("/?areas=forsyth");
+    await saveIn(rowFor(page, A), A).click();
+    await saveIn(rowFor(page, B), B).click();
+    await expect(page.getByTestId("storage-notice")).toHaveText(/Saving is limited to this tab/);
+    await headerLink(page).click();
+    await expect(page).toHaveURL(/\/shortlist$/);
+    await expect.poll(() => names(page)).toEqual([A, B]);
+    await expect(headerLink(page)).toHaveText("Shortlist (2)");
+    expect(await page.evaluate((k) => JSON.parse(window.sessionStorage.getItem(k)!), KEY)).toEqual([await idOf(request, A), await idOf(request, B)]);
   });
 
   test("with both storages blocked it keeps the list in memory and says the limit is this page", async ({ page }) => {

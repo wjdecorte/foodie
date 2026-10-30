@@ -90,3 +90,7 @@ The e2e fake cannot prove how the real API behaves, so check these once with a r
 ## Shortlist and Pick one for me
 
 The signed-out shortlist is an ordered list of establishment ids in `localStorage` (`ask-kevin:shortlist:v1`), falling back to `sessionStorage` (the notice says "Saving is limited to this tab"), then memory only ("this page"). Pick one for me keeps its shown ids across Close: Pick after Close continues the same session without repeats. "Start over" appears only when every match has been shown; changing any filter also starts a new session.
+
+The sessionStorage tier does not sync across tabs (browsers fire no `storage` events for it); only localStorage does. Reads merge all tiers (localStorage order first), and the next successful localStorage write moves the list back and clears the sessionStorage copy.
+
+If the app ever becomes a standalone PWA, enable viewport-fit=cover AND add env(safe-area-inset-top/left/right) padding to the header and page shells.

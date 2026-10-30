@@ -19,6 +19,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export interface StorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem?(key: string): void;
 }
 export interface StorageEventSource {
   addEventListener(type: "storage", listener: (e: { key: string | null }) => void): void;
@@ -94,8 +95,9 @@ export function createShortlistStore(
 
   let cache: readonly string[] = EMPTY;
   let loaded = false;
-  let tier = 0; // index into tiers; tiers.length = memory only
-  let limitedWrite = false; // a save happened on a fallback tier (sessionStorage or memory)
+  // Where the last read/write landed: 0 = the first tier (localStorage), tiers.length = memory only.
+  let landed = 0;
+  let limitedWrite = false; // a save landed on a fallback tier (sessionStorage or memory)
   let noticeDismissed = false;
   const listeners = new Set<() => void>();
 
@@ -107,20 +109,31 @@ export function createShortlistStore(
     }
   };
 
-  /** Reads the current tier, moving to the next one when it throws. Memory (past the last tier) keeps the cache. */
+  /**
+   * Reads EVERY tier and merges: the first tier's ids in its order, then ids only a later tier holds (in
+   * that tier's order); duplicates dropped, corrupt tiers ignored, capped at MAX_SHORTLIST. So a save
+   * that had to land in sessionStorage (localStorage readable but unwritable) is still found on the next
+   * page, and where the tiers disagree on order the first tier's order wins.
+   * Known edge: while localStorage is unwritable a removal lives only in sessionStorage, so the removed id
+   * can reappear from the stale localStorage copy on the next page.
+   */
   function readThrough(): void {
-    while (tier < tiers.length) {
-      const s = storageAt(tier);
+    if (loaded && landed >= tiers.length) return; // memory only: it is the truth, storage cannot roll it back
+    const lists: string[][] = [];
+    let firstReadable = -1;
+    for (let i = 0; i < tiers.length; i++) {
+      const s = storageAt(i);
       try {
         if (!s) throw new Error("no storage");
-        const next = parse(s.getItem(SHORTLIST_KEY));
-        if (!loaded || !sameList(cache, next)) cache = next;
-        loaded = true;
-        return;
+        lists.push(parse(s.getItem(SHORTLIST_KEY)));
+        if (firstReadable < 0) firstReadable = i;
       } catch {
-        tier++;
+        /* unreadable tier: contributes nothing */
       }
     }
+    const merged = sanitizeIds(lists.flat());
+    if (!loaded || !sameList(cache, merged)) cache = merged;
+    if (!loaded) landed = firstReadable < 0 ? tiers.length : firstReadable;
     loaded = true;
   }
 
@@ -133,23 +146,34 @@ export function createShortlistStore(
     if (sameList(cache, next)) return;
     cache = next;
     loaded = true;
-    while (tier < tiers.length) {
-      const s = storageAt(tier);
+    const value = JSON.stringify(next);
+    let at = 0;
+    // Best tier first, every time (a localStorage that recovered gets the list back).
+    for (; at < tiers.length; at++) {
+      const s = storageAt(at);
       try {
         if (!s) throw new Error("no storage");
-        s.setItem(SHORTLIST_KEY, JSON.stringify(next));
+        s.setItem(SHORTLIST_KEY, value);
         break;
       } catch {
-        tier++; // the list moves down a tier, nothing is lost
+        /* try the next tier */
       }
     }
-    if (tier > 0) limitedWrite = true;
+    // The list now lives in tier `at`; clear the copies in lower tiers so nothing is duplicated or resurrected.
+    for (let j = at + 1; j < tiers.length; j++) {
+      try {
+        storageAt(j)?.removeItem?.(SHORTLIST_KEY);
+      } catch {
+        /* ignore */
+      }
+    }
+    landed = at;
+    if (at > 0) limitedWrite = true;
     listeners.forEach((l) => l());
   }
 
   const onStorage = (e: { key: string | null }): void => {
-    if (tier !== 0) return; // only localStorage is shared between tabs
-    if (e.key !== null && e.key !== SHORTLIST_KEY) return;
+    if (e.key !== null && e.key !== SHORTLIST_KEY) return; // only localStorage fires this, and only for other tabs
     const before = cache;
     readThrough();
     if (before !== cache) listeners.forEach((l) => l());
@@ -215,7 +239,7 @@ export function createShortlistStore(
       };
     },
     limited: () => limitedWrite,
-    scope: () => (tier >= tiers.length ? "page" : "tab"),
+    scope: () => (!loaded ? "tab" : landed >= tiers.length ? "page" : "tab"),
     noticePending: () => limitedWrite && !noticeDismissed,
     dismissNotice() {
       if (noticeDismissed) return;

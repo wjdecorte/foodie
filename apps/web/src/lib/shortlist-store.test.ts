@@ -300,3 +300,68 @@ describe("storage tiers", () => {
     expect(s.noticePending()).toBe(false);
   });
 });
+
+describe("merged tiers", () => {
+  const unwritable = (m: ReturnType<typeof memStorage>): StorageLike => ({
+    getItem: m.storage.getItem,
+    setItem: () => {
+      throw new Error("quota");
+    },
+  });
+  const open = (storages: StorageLike[]) => createShortlistStore({ storages: storages.map((s) => () => s), events: bus() });
+
+  it("readable-but-unwritable localStorage: saves persist in sessionStorage and the next page reads both", () => {
+    const local = memStorage({ [SHORTLIST_KEY]: JSON.stringify([id(1)]) });
+    const session = memStorage();
+    const a = open([unwritable(local), session.storage]);
+    expect(a.ids()).toEqual([id(1)]);
+    a.add(id(2));
+    expect(a.scope()).toBe("tab");
+    expect(a.noticePending()).toBe(true);
+    expect(JSON.parse(session.data.get(SHORTLIST_KEY)!)).toEqual([id(1), id(2)]);
+    expect(open([unwritable(local), session.storage]).ids()).toEqual([id(1), id(2)]); // fresh store = next page
+  });
+
+  it("when localStorage becomes writable the next commit migrates the list and clears sessionStorage", () => {
+    const local = memStorage({ [SHORTLIST_KEY]: JSON.stringify([id(1)]) });
+    const session = memStorage({ [SHORTLIST_KEY]: JSON.stringify([id(2)]) });
+    const sessionWithRemove: StorageLike = { ...session.storage, removeItem: (k) => void session.data.delete(k) };
+    const s = open([{ ...local.storage, removeItem: (k) => void local.data.delete(k) }, sessionWithRemove]);
+    expect(s.ids()).toEqual([id(1), id(2)]);
+    s.add(id(3));
+    expect(JSON.parse(local.data.get(SHORTLIST_KEY)!)).toEqual([id(1), id(2), id(3)]);
+    expect(session.data.has(SHORTLIST_KEY)).toBe(false);
+    expect(s.scope()).toBe("tab");
+    expect(s.limited()).toBe(false);
+  });
+
+  it("first tier order wins; duplicates across tiers are dropped", () => {
+    const local = memStorage({ [SHORTLIST_KEY]: JSON.stringify([id(3), id(1)]) });
+    const session = memStorage({ [SHORTLIST_KEY]: JSON.stringify([id(1), id(2), id(3), id(4)]) });
+    expect(open([local.storage, session.storage]).ids()).toEqual([id(3), id(1), id(2), id(4)]);
+  });
+
+  it("corrupt JSON in either tier is ignored", () => {
+    const good = JSON.stringify([id(1)]);
+    expect(open([memStorage({ [SHORTLIST_KEY]: "{{" }).storage, memStorage({ [SHORTLIST_KEY]: good }).storage]).ids()).toEqual([id(1)]);
+    expect(open([memStorage({ [SHORTLIST_KEY]: good }).storage, memStorage({ [SHORTLIST_KEY]: "nope" }).storage]).ids()).toEqual([id(1)]);
+  });
+
+  it("the 200 cap applies to the merged list", () => {
+    const a = JSON.stringify(Array.from({ length: 150 }, (_, n) => id(n + 1)));
+    const b = JSON.stringify(Array.from({ length: 150 }, (_, n) => id(n + 101)));
+    const s = open([memStorage({ [SHORTLIST_KEY]: a }).storage, memStorage({ [SHORTLIST_KEY]: b }).storage]);
+    expect(s.ids()).toHaveLength(MAX_SHORTLIST);
+    expect(s.add(id(999))).toBe(false);
+  });
+
+  it("memory-only lists are not rolled back by a later read", () => {
+    const local = memStorage({ [SHORTLIST_KEY]: JSON.stringify([id(1)]) });
+    const s = open([unwritable(local), unwritable(memStorage())]);
+    s.add(id(2));
+    expect(s.scope()).toBe("page");
+    const off = s.subscribe(() => undefined); // re-reads on first subscribe
+    expect(s.ids()).toEqual([id(1), id(2)]);
+    off();
+  });
+});

@@ -351,10 +351,12 @@ test.describe("Pick one for me (phone)", () => {
     expect(mb.y + mb.height).toBeLessThanOrEqual(barBox.y);
   });
 
-  test("Focus Not Obscured: tabbing through rows never leaves a focused control under the bar; the viewport allows safe-area insets", async ({ page }) => {
+  test("Focus Not Obscured: tabbing through rows never leaves a focused control under the bar; the viewport does not opt into cover", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("list", { name: "Restaurants" }).getByRole("listitem")).toHaveCount(20);
-    expect(await page.locator('meta[name="viewport"]').getAttribute("content")).toContain("viewport-fit=cover");
+    // viewport-fit=cover is deliberately NOT set: it would put the header and content under a notch or status bar
+    // unless every page shell also handled the top/left/right safe-area insets (see README).
+    expect(await page.locator('meta[name="viewport"]').getAttribute("content")).not.toContain("viewport-fit");
     const barTop = (await page.getByTestId("pick-bar").boundingBox())!.y;
     await pickButton(page).focus();
     let checked = 0;

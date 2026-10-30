@@ -49,3 +49,14 @@ export async function blockStorage(page: Page, which: "localStorage" | "both" = 
     }
   }, which);
 }
+
+/** localStorage reads work but every write throws (quota full, some private modes). sessionStorage is untouched. */
+export async function makeLocalStorageUnwritable(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const realSet = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (this: Storage, key: string, value: string) {
+      if (this === window.localStorage) throw new DOMException("Quota exceeded", "QuotaExceededError");
+      realSet.call(this, key, value);
+    };
+  });
+}
