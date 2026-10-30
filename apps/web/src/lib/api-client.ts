@@ -1,5 +1,6 @@
 import { hc } from "hono/client";
-import type { AppType, DetailResponse, ListResponse } from "@askkevin/api";
+import type { AppType, DetailResponse, ListResponse, PickResponse } from "@askkevin/api";
+import type { RestaurantView } from "@askkevin/core";
 
 /**
  * Typed client for GET /api/restaurants, built on `hc<AppType>` (the API app's own route types).
@@ -68,4 +69,49 @@ function isDetailResponse(v: unknown): v is DetailResponse {
     Array.isArray(o["inspections"]) &&
     typeof o["sourceUrl"] === "string"
   );
+}
+
+/** GET /api/restaurants/pick with the canonical filter query (plus `exclude`). */
+export async function fetchPick(queryString: string, signal?: AbortSignal, options: RestaurantsClientOptions = {}): Promise<PickResponse> {
+  const client = hc<AppType>(options.baseUrl ?? "/api", options.fetch ? { fetch: options.fetch } : {});
+  const query = Object.fromEntries(new URLSearchParams(queryString));
+  const res = await client.restaurants.pick.$get({ query }, signal ? { init: { signal } } : undefined);
+  if (!res.ok) throw new ApiError(res.status, `pick request failed (${res.status})`);
+  const body: unknown = await res.json();
+  if (!isPickResponse(body)) throw new ApiError(res.status, "unexpected response shape");
+  return body;
+}
+
+function isPickResponse(v: unknown): v is PickResponse {
+  if (typeof v !== "object" || v === null) return false;
+  const o = v as Record<string, unknown>;
+  if (typeof o["searchedAll"] !== "boolean") return false;
+  const item = o["item"];
+  return item === null || (typeof item === "object" && typeof (item as Record<string, unknown>)["establishment"] === "object");
+}
+
+/** The most ids one by-ids request may carry (the API's cap). */
+export const BY_IDS_MAX = 50;
+
+/**
+ * GET /api/restaurants/by-ids for any number of ids, in chunks of BY_IDS_MAX. Returns the views the API knows
+ * (unknown and non-candidate ids are simply absent), in request order.
+ */
+export async function fetchRestaurantsByIds(
+  ids: readonly string[],
+  signal?: AbortSignal,
+  options: RestaurantsClientOptions = {},
+): Promise<RestaurantView[]> {
+  const client = hc<AppType>(options.baseUrl ?? "/api", options.fetch ? { fetch: options.fetch } : {});
+  const out: RestaurantView[] = [];
+  for (let i = 0; i < ids.length; i += BY_IDS_MAX) {
+    const chunk = ids.slice(i, i + BY_IDS_MAX);
+    const res = await client.restaurants["by-ids"].$get({ query: { ids: chunk.join(",") } }, signal ? { init: { signal } } : undefined);
+    if (!res.ok) throw new ApiError(res.status, `by-ids request failed (${res.status})`);
+    const body: unknown = await res.json();
+    const items = typeof body === "object" && body !== null ? (body as Record<string, unknown>)["items"] : undefined;
+    if (!Array.isArray(items)) throw new ApiError(res.status, "unexpected response shape");
+    out.push(...(items as RestaurantView[]));
+  }
+  return out;
 }

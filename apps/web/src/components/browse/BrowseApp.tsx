@@ -7,7 +7,10 @@ import { INITIAL_SELECTION, selectedIdIn, selectionReducer } from "@/lib/selecti
 import { useBrowseState, useHydrated } from "@/hooks/use-browse-state";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useNearMe } from "@/hooks/use-near-me";
+import { usePick } from "@/hooks/use-pick";
 import { useRestaurants } from "@/hooks/use-restaurants";
+import { pickSortFreeQuery } from "@/lib/pick-session";
+import { ShortlistLink, StorageNotice } from "@/components/ShortlistLink";
 import { CloseIcon, ListIcon, MapPinIcon, SlidersIcon } from "@/components/icons";
 import { MapView } from "@/components/map/MapView";
 import { AreaTabs, areaTabId } from "./AreaTabs";
@@ -53,6 +56,14 @@ export function BrowseApp() {
 
   const query = apiQueryString(state, near.coords);
   const { state: data, loadMore, retry } = useRestaurants(query, hydrated);
+  // Pick one for me: the same canonical filters (near-me merged exactly as for the list), minus sort.
+  const pickBase = pickSortFreeQuery(state, near.coords);
+  const pickSession = usePick(pickBase);
+  const pickButton = useRef<HTMLButtonElement>(null);
+  const closePick = useCallback(() => {
+    pickSession.close();
+    pickButton.current?.focus();
+  }, [pickSession]);
 
   const nearActive = state.nearMe !== null && near.coords !== null;
   const { request: requestPosition } = near;
@@ -131,8 +142,8 @@ export function BrowseApp() {
       </a>
 
       <header className="sticky top-0 z-20 bg-guide text-on-guide md:static">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 md:px-6">
-          <h1 className="rounded-sm border-2 border-panel-keyline px-3 py-0.5 text-xl font-bold leading-tight tracking-tight">{APP_NAME}</h1>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:gap-x-6 md:px-6">
+          <h1 className="rounded-sm border-2 border-panel-keyline px-3 py-0.5 text-xl font-bold leading-tight tracking-tight max-sm:px-2 max-sm:text-base">{APP_NAME}</h1>
           <div className="hidden sm:block">
             <AreaTabs
               idPrefix="header"
@@ -146,9 +157,10 @@ export function BrowseApp() {
               }
             />
           </div>
+          <div className="ml-auto flex items-center gap-2">
           <button
             type="button"
-            className="ak-btn ak-btn-sign f-sign ml-auto sm:hidden"
+            className="ak-btn ak-btn-sign f-sign max-sm:gap-1.5 max-sm:px-2 max-sm:text-sm sm:hidden"
             aria-label={activeCount > 0 ? `Filters, ${activeCount} active` : "Filters"}
             aria-haspopup="dialog"
             onClick={() => setSheetOpen(true)}
@@ -164,11 +176,15 @@ export function BrowseApp() {
               </span>
             )}
           </button>
+          <ShortlistLink />
+          </div>
         </div>
         <p data-testid="span-in-view" className="hidden px-4 pb-3 text-sm sm:block md:px-6">
           Span in view: {span}
         </p>
       </header>
+
+      <StorageNotice />
 
       <section aria-label="Filters" className="hidden border-y-2 border-panel-keyline bg-panel px-4 py-3 text-on-panel sm:block md:px-6">
         <FilterControls state={state} update={updateState} nearMe={nearView} resultsId={RESULTS_ID} />
@@ -223,7 +239,7 @@ export function BrowseApp() {
           tabIndex={0}
           aria-label={selectedArea ? undefined : "Restaurants"}
           aria-labelledby={selectedArea ? areaTabId("header", selectedArea) : undefined}
-          className={`f-inset min-h-0 p-4 md:overflow-y-auto md:p-6 ${tab === "map" ? "hidden md:block" : ""}`}
+          className={`f-inset min-h-0 p-4 max-md:pb-20 md:overflow-y-auto md:p-6 ${tab === "map" ? "hidden md:block" : ""}`}
         >
           <ResultList
             data={data}
@@ -236,6 +252,7 @@ export function BrowseApp() {
             onClearAll={() => updateState((s) => ({ ...s, filters: {}, nearMe: null }))}
             selectedId={selectedId}
             onShowOnMap={showOnMap}
+            pick={{ state: pickSession.state, buttonRef: pickButton, onPick: pickSession.pick, onStartOver: pickSession.startOver, onClose: closePick }}
           />
         </div>
         <MapView

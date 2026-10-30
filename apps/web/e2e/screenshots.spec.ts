@@ -86,3 +86,57 @@ for (const v of views) {
     });
   }
 }
+
+// Task 19: Save / Saved rows, the Pick reveal (result, exhausted, empty) and the shortlist page.
+for (const v of views) {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`shortlist and pick ${v.name} ${scheme}`, async ({ page, request }) => {
+      await page.setViewportSize(v.viewport);
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+      const list = page.getByRole("list", { name: "Restaurants" }).getByRole("listitem");
+      const idOf = async (name: string) => {
+        const res = await request.get("/api/restaurants?areas=dunwoody&limit=50");
+        const body = (await res.json()) as { items: { establishment: { id: string; name: string } }[] };
+        return body.items.find((i) => i.establishment.name === name)!.establishment.id;
+      };
+
+      await page.goto("/?areas=dunwoody");
+      await list.first().waitFor();
+      await page.getByRole("button", { name: /^Save Dunwoody Village Trattoria/ }).click();
+      await page.getByRole("button", { name: /^Save Perimeter Ramen Bar/ }).click();
+      await page.screenshot({ path: `${dir}/${v.name}-${scheme}-rows-saved.png` });
+
+      await page.getByRole("button", { name: "Pick one for me" }).click();
+      await page.getByTestId("pick-panel").getByRole("heading", { level: 3 }).waitFor();
+      await page.screenshot({ path: `${dir}/${v.name}-${scheme}-pick-result.png` });
+      for (let i = 0; i < 5; i++) {
+        await page.getByRole("button", { name: "Not this one" }).click();
+        await page.getByTestId("pick-panel").getByRole("heading", { level: 3 }).waitFor();
+      }
+      await page.getByRole("button", { name: "Not this one" }).click();
+      await page.getByTestId("pick-exhausted").waitFor();
+      await page.screenshot({ path: `${dir}/${v.name}-${scheme}-pick-exhausted.png` });
+
+      await page.goto("/?areas=dunwoody&cuisines=thai");
+      await page.getByTestId("empty-state").waitFor();
+      await page.getByRole("button", { name: "Pick one for me" }).click();
+      await page.getByTestId("pick-nomatch").waitFor();
+      await page.screenshot({ path: `${dir}/${v.name}-${scheme}-pick-empty.png` });
+
+      const ids = [await idOf("Dunwoody Village Trattoria"), await idOf("Perimeter Ramen Bar"), await idOf("Georgetown Taqueria")];
+      await page.evaluate((i) => window.localStorage.setItem("ask-kevin:shortlist:v1", JSON.stringify(i)), ids);
+      await page.goto("/shortlist");
+      await page.getByRole("list", { name: "Saved restaurants" }).getByRole("listitem").first().waitFor();
+      await page.screenshot({ path: `${dir}/${v.name}-${scheme}-shortlist.png` });
+      await page.getByRole("button", { name: "Clear shortlist" }).click();
+      await page.screenshot({ path: `${dir}/${v.name}-${scheme}-shortlist-confirm.png` });
+      await page.getByRole("button", { name: "Yes, clear shortlist" }).click();
+      await page.screenshot({ path: `${dir}/${v.name}-${scheme}-shortlist-empty.png` });
+
+      await page.goto(`/restaurants/${ids[0]}`);
+      await page.getByRole("heading", { level: 1 }).waitFor();
+      await page.getByRole("button", { name: /^Save / }).click();
+      await page.screenshot({ path: `${dir}/${v.name}-${scheme}-detail-saved.png` });
+    });
+  }
+}

@@ -6,6 +6,7 @@ import { ExternalLinkIcon } from "@/components/icons";
 import { InspectionHistory } from "@/components/InspectionHistory";
 import { LocationMap } from "@/components/map/LocationMap";
 import { PriceTier } from "@/components/PriceTier";
+import { SaveButton } from "@/components/SaveButton";
 import { useRestaurant } from "@/hooks/use-restaurant";
 import { cuisineLabel } from "@/lib/cuisines";
 import { detailTitle, inspectionRows } from "@/lib/detail-format";
@@ -67,14 +68,11 @@ function Loaded({ data }: { data: DetailResponse }) {
 
   return (
     <div data-testid="detail-content" className="flex flex-col gap-5">
-      <div data-testid="detail-head" data-block="head" className="ak-row flex min-h-[15.5rem] flex-col items-start gap-3 p-5 md:min-h-[11.9rem]">
+      <div data-testid="detail-head" data-block="head" className="ak-row flex min-h-[15.5rem] flex-col items-start gap-3 p-5 md:min-h-[12.6rem]">
         <div className="flex w-full items-start justify-between gap-4">
           <h1 className="min-w-0 text-2xl font-bold leading-tight [overflow-wrap:anywhere]">{e.name}</h1>
-          {/* Tasks 19 and 20: the Save and Share controls go here (44px boxes). Nothing is rendered yet and the slots have no width. */}
-          <div className="flex shrink-0 items-start">
-            <div data-slot="save" />
-            <div data-slot="share" />
-          </div>
+          {/* Task 20 renders its Share control in this slot (nothing there yet, no width). */}
+          <div data-slot="share" className="shrink-0" />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {cuisines.length > 0 && (
@@ -95,20 +93,25 @@ function Loaded({ data }: { data: DetailResponse }) {
         <address data-testid="address" className="text-sm not-italic">
           {e.address}, {e.city}
         </address>
-        {/* The row is always there (a missing Google URL leaves it empty), so the panel keeps its height. */}
-        <div className="min-h-6 max-sm:min-h-11">
-          {mapsUrl && (
-          <a
-              href={mapsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="f-sign inline-flex min-h-6 items-center gap-1 font-semibold text-on-panel max-sm:min-h-11"
-            >
-              Open in Google Maps
-              <ExternalLinkIcon className="size-3.5" />
-              <span className="sr-only"> (opens in a new tab)</span>
-            </a>
-          )}
+        {/* The actions row is always there (a missing Google URL leaves its left side empty), so the panel keeps its height. */}
+        <div className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-3 md:min-h-9">
+          <div>
+            {mapsUrl && (
+              <a
+                href={mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="f-sign inline-flex min-h-6 items-center gap-1 font-semibold text-on-panel max-sm:min-h-11"
+              >
+                Open in Google Maps
+                <ExternalLinkIcon className="size-3.5" />
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            )}
+          </div>
+          <div data-slot="save" className="flex flex-wrap items-center justify-end gap-2">
+            <SaveButton id={e.id} name={e.name} />
+          </div>
         </div>
       </div>
 

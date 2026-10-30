@@ -1,0 +1,216 @@
+import { describe, expect, it, vi } from "vitest";
+import { MAX_SHORTLIST, SHORTLIST_KEY, createShortlistStore, type StorageLike } from "./shortlist-store";
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+function memStorage(initial: Record<string, string> = {}) {
+  const data = new Map(Object.entries(initial));
+  const storage: StorageLike = {
+    getItem: (k) => data.get(k) ?? null,
+    setItem: (k, v) => void data.set(k, v),
+  };
+  return { storage, data };
+}
+
+/** An EventTarget stand-in recording storage-event listeners. */
+function bus() {
+  const listeners = new Set<(e: { key: string | null }) => void>();
+  return {
+    addEventListener: (_t: "storage", l: (e: { key: string | null }) => void) => void listeners.add(l),
+    removeEventListener: (_t: "storage", l: (e: { key: string | null }) => void) => void listeners.delete(l),
+    fire: (key: string | null) => listeners.forEach((l) => l({ key })),
+    count: () => listeners.size,
+  };
+}
+
+function make(initial?: Record<string, string>) {
+  const m = memStorage(initial);
+  const events = bus();
+  const store = createShortlistStore({ storage: () => m.storage, events });
+  return { ...m, events, store };
+}
+
+describe("shortlist store", () => {
+  it("adds in order, is idempotent, and persists across a reload (new store, same storage)", () => {
+    const { store, storage, events } = make();
+    expect(store.add(id(1))).toBe(true);
+    store.add(id(2));
+    store.add(id(1));
+    expect(store.ids()).toEqual([id(1), id(2)]);
+    expect(store.has(id(2))).toBe(true);
+    expect(store.has(id(3))).toBe(false);
+    const reloaded = createShortlistStore({ storage: () => storage, events });
+    expect(reloaded.ids()).toEqual([id(1), id(2)]);
+  });
+
+  it("stores only a JSON array of ids under the versioned key", () => {
+    const { store, data } = make();
+    store.add(id(1));
+    expect(SHORTLIST_KEY).toBe("ask-kevin:shortlist:v1");
+    expect(JSON.parse(data.get(SHORTLIST_KEY)!)).toEqual([id(1)]);
+  });
+
+  it("normalises ids to lower case and refuses non-uuid ids", () => {
+    const { store } = make();
+    store.add(id(1).toUpperCase().replace("-4000-8000-", "-4000-8000-"));
+    expect(store.ids()).toEqual([id(1)]);
+    expect(store.add("not-a-uuid")).toBe(false);
+    expect(store.ids()).toEqual([id(1)]);
+  });
+
+  it("removes (and ignores an absent id) and clears", () => {
+    const { store } = make();
+    [1, 2, 3].forEach((n) => store.add(id(n)));
+    store.remove(id(2));
+    store.remove(id(9));
+    expect(store.ids()).toEqual([id(1), id(3)]);
+    store.clear();
+    expect(store.ids()).toEqual([]);
+  });
+
+  it("moves up and down, and does nothing at the edges or for unknown ids", () => {
+    const { store } = make();
+    [1, 2, 3].forEach((n) => store.add(id(n)));
+    store.move(id(3), "up");
+    expect(store.ids()).toEqual([id(1), id(3), id(2)]);
+    store.move(id(1), "down");
+    expect(store.ids()).toEqual([id(3), id(1), id(2)]);
+    const before = store.ids();
+    store.move(id(3), "up");
+    store.move(id(2), "down");
+    store.move(id(9), "up");
+    expect(store.ids()).toBe(before); // untouched: same snapshot reference
+  });
+
+  it("holds at most 200 ids; adding beyond returns false", () => {
+    const { store } = make();
+    for (let n = 1; n <= MAX_SHORTLIST; n++) expect(store.add(id(n))).toBe(true);
+    expect(store.add(id(999))).toBe(false);
+    expect(store.ids()).toHaveLength(MAX_SHORTLIST);
+    expect(store.add(id(5))).toBe(true); // already there: not a new entry
+  });
+
+  it("drops junk, duplicates and non-strings on read, and survives corrupt JSON", () => {
+    const raw = JSON.stringify([id(1), "junk", 5, null, id(1), id(2).toUpperCase(), { a: 1 }]);
+    expect(make({ [SHORTLIST_KEY]: raw }).store.ids()).toEqual([id(1), id(2)]);
+    for (const bad of ["{not json", '{"a":1}', "null", '"str"', ""]) {
+      expect(make({ [SHORTLIST_KEY]: bad }).store.ids()).toEqual([]);
+    }
+    const tooMany = JSON.stringify(Array.from({ length: 250 }, (_, n) => id(n + 1)));
+    expect(make({ [SHORTLIST_KEY]: tooMany }).store.ids()).toHaveLength(MAX_SHORTLIST);
+  });
+
+  it("falls back to memory when storage throws on every access, and reports limited", () => {
+    const boom = vi.fn(() => {
+      throw new Error("blocked");
+    });
+    const store = createShortlistStore({ storage: () => ({ getItem: boom, setItem: boom }), events: bus() });
+    expect(store.ids()).toEqual([]);
+    expect(store.limited()).toBe(false); // reading alone says nothing to the user
+    expect(store.add(id(1))).toBe(true);
+    store.add(id(2));
+    store.move(id(2), "up");
+    expect(store.ids()).toEqual([id(2), id(1)]);
+    expect(store.has(id(1))).toBe(true);
+    expect(store.limited()).toBe(true);
+  });
+
+  it("falls back to memory when the storage object itself is unavailable (null or throwing getter)", () => {
+    for (const storage of [() => null, () => { throw new Error("SecurityError"); }]) {
+      const store = createShortlistStore({ storage, events: bus() });
+      store.add(id(1));
+      expect(store.ids()).toEqual([id(1)]);
+      expect(store.limited()).toBe(true);
+    }
+  });
+
+  it("keeps working in memory when only writes throw (quota)", () => {
+    const m = memStorage();
+    const store = createShortlistStore({
+      storage: () => ({ getItem: m.storage.getItem, setItem: () => { throw new Error("quota"); } }),
+      events: bus(),
+    });
+    store.add(id(1));
+    store.add(id(2));
+    expect(store.ids()).toEqual([id(1), id(2)]);
+    expect(store.limited()).toBe(true);
+  });
+
+  it("shows the limited notice once: dismissNotice hides it for good", () => {
+    const store = createShortlistStore({ storage: () => null, events: bus() });
+    expect(store.noticePending()).toBe(false);
+    store.add(id(1));
+    expect(store.noticePending()).toBe(true);
+    store.dismissNotice();
+    store.add(id(2));
+    expect(store.noticePending()).toBe(false);
+  });
+
+  it("notifies subscribers on change, not on no-ops, and stops after unsubscribe", () => {
+    const { store } = make();
+    const fn = vi.fn();
+    const off = store.subscribe(fn);
+    store.add(id(1));
+    expect(fn).toHaveBeenCalledTimes(1);
+    store.add(id(1));
+    store.remove(id(9));
+    expect(fn).toHaveBeenCalledTimes(1);
+    off();
+    store.add(id(2));
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it("follows the storage event from another tab, ignoring other keys", () => {
+    const { store, data, events } = make();
+    store.add(id(1));
+    const fn = vi.fn();
+    store.subscribe(fn);
+    data.set(SHORTLIST_KEY, JSON.stringify([id(1), id(2)]));
+    events.fire("something-else");
+    expect(fn).not.toHaveBeenCalled();
+    expect(store.ids()).toEqual([id(1)]);
+    events.fire(SHORTLIST_KEY);
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(store.ids()).toEqual([id(1), id(2)]);
+    data.delete(SHORTLIST_KEY);
+    events.fire(null); // storage.clear() in the other tab
+    expect(store.ids()).toEqual([]);
+  });
+
+  it("only listens for storage events while someone is subscribed", () => {
+    const { store, events } = make();
+    expect(events.count()).toBe(0);
+    const a = store.subscribe(() => undefined);
+    const b = store.subscribe(() => undefined);
+    expect(events.count()).toBe(1);
+    a();
+    expect(events.count()).toBe(1);
+    b();
+    expect(events.count()).toBe(0);
+  });
+
+  it("hands React a stable snapshot until something changes, and an empty stable server snapshot", () => {
+    const { store } = make();
+    const a = store.ids();
+    expect(store.ids()).toBe(a);
+    store.add(id(1));
+    const b = store.ids();
+    expect(b).not.toBe(a);
+    expect(store.ids()).toBe(b);
+    expect(store.serverIds()).toEqual([]);
+    expect(store.serverIds()).toBe(store.serverIds());
+  });
+
+  it("mergeInto: local order first, then unseen remote ids, no duplicates, capped, and stored", () => {
+    const { store, storage, events } = make();
+    store.add(id(2));
+    store.add(id(1));
+    const merged = store.mergeInto([id(3), id(1), id(4), id(3), "junk"]);
+    expect(merged).toEqual([id(2), id(1), id(3), id(4)]);
+    expect(store.ids()).toEqual(merged);
+    expect(createShortlistStore({ storage: () => storage, events }).ids()).toEqual(merged);
+    const full = make();
+    for (let n = 1; n <= MAX_SHORTLIST - 1; n++) full.store.add(id(n));
+    expect(full.store.mergeInto([id(500), id(501)])).toHaveLength(MAX_SHORTLIST);
+  });
+});

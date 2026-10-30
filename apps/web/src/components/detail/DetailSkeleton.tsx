@@ -7,7 +7,7 @@ export function DetailSkeleton() {
   return (
     <div data-testid="detail-skeleton" role="status" aria-label="Loading restaurant" className="flex flex-col gap-5">
       {/* Panel-level reservation: the same min-height as the loaded header panel, so spare room falls at its bottom. */}
-      <div data-block="head" className="ak-row flex min-h-[15.5rem] flex-col items-start gap-3 p-5 md:min-h-[11.9rem]">
+      <div data-block="head" className="ak-row flex min-h-[15.5rem] flex-col items-start gap-3 p-5 md:min-h-[12.6rem]">
         <div className="ak-skel h-7 w-3/5 !bg-panel-keyline/30" />
         <div className="ak-skel h-8 w-32 !bg-panel-keyline/30" />
         <div className="ak-skel h-4 w-2/5 !bg-panel-keyline/30" />

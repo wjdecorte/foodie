@@ -1,9 +1,13 @@
 "use client";
 
+import type { Ref } from "react";
 import { activeFilterLabels, type BrowseState, type FilterLabel } from "@/lib/filter-url";
 import { WarningTriangleIcon } from "@/components/icons";
 import { RestaurantRow } from "@/components/RestaurantRow";
 import { RowSkeleton } from "@/components/RowSkeleton";
+import { PickButton } from "@/components/pick/PickButton";
+import { PickPanel } from "@/components/pick/PickPanel";
+import type { PickState } from "@/lib/pick-session";
 import type { RestaurantsState } from "@/hooks/use-restaurants";
 
 function SkeletonRows({ count = 6 }: { count?: number }) {
@@ -42,6 +46,7 @@ export function ResultList({
   onClearAll,
   selectedId,
   onShowOnMap,
+  pick,
 }: {
   data: RestaurantsState;
   browse: BrowseState;
@@ -55,15 +60,32 @@ export function ResultList({
   onClearAll: () => void;
   selectedId: string | null;
   onShowOnMap: (id: string) => void;
+  pick: {
+    state: PickState;
+    buttonRef: Ref<HTMLButtonElement>;
+    onPick: () => void;
+    onStartOver: () => void;
+    onClose: () => void;
+  };
 }) {
   const active = activeFilterLabels(browse);
   return (
     <div className="flex flex-col gap-3">
       <div className="flex min-h-11 items-center justify-between gap-3">
         <h2 className="text-lg font-bold">Restaurants</h2>
-        {/* Task 19: "Pick one for me" goes here (primary action, top right of the list column). */}
-        <div data-slot="pick" />
+        <PickButton onClick={pick.onPick} busy={pick.state.phase === "loading"} buttonRef={pick.buttonRef} />
       </div>
+      {pick.state.phase !== "idle" && (
+        <PickPanel
+          state={pick.state}
+          origin={origin}
+          activeFilters={active}
+          onAgain={pick.onPick}
+          onStartOver={pick.onStartOver}
+          onClose={pick.onClose}
+          onClearFilter={onClearFilter}
+        />
+      )}
       <p role="status" aria-live="polite" data-testid="result-count" className="text-sm text-ink-muted">
         {resultCountText(data)}
         {nearPending && data.status === "ready" && ". Showing all results; share your location to filter by distance."}

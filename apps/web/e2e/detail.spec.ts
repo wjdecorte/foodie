@@ -296,13 +296,12 @@ test.describe("detail page (desktop)", () => {
     await expect(mark).toHaveAttribute("href", "/");
   });
 
-  test("the Save and Share slots exist and render nothing yet", async ({ page, request }) => {
+  test("the Save control is in place and the Share slot (Task 20) exists and renders nothing yet", async ({ page, request }) => {
     await openDetail(page, request, "Cumming Square Osteria");
-    for (const slot of ["save", "share"]) {
-      const el = page.locator(`[data-slot="${slot}"]`);
-      await expect(el).toHaveCount(1);
-      await expect(el).toBeEmpty();
-    }
+    await expect(page.locator('[data-slot="save"]').getByRole("button", { name: "Save Cumming Square Osteria to shortlist" })).toBeVisible();
+    const share = page.locator('[data-slot="share"]');
+    await expect(share).toHaveCount(1);
+    await expect(share).toBeEmpty();
   });
 });
 
@@ -393,7 +392,7 @@ test.describe("location map: load failure", () => {
     await expect(health(page)).toContainText(`Health grade A`);
     await expect(tableRows(page)).toHaveCount(r.scores.length);
 
-    // Logical keyboard flow: place links, then Google, then the map's retry, then out of the page content.
+    // Logical keyboard flow: the header panel (Open in Google Maps, Save), then the health record, Google, the map's retry, then out of the page content.
     const names = async () =>
       page.evaluate(() => {
         const a = document.activeElement as HTMLElement;
@@ -401,13 +400,14 @@ test.describe("location map: load failure", () => {
       });
     await page.getByRole("link", { name: /^Open in Google Maps/ }).focus();
     const order: string[] = [];
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 4; i++) {
       await page.keyboard.press("Tab");
       order.push(await names());
     }
-    expect(order[0]).toMatch(/^Official record/);
-    expect(order[1]).toMatch(/^Google/);
-    expect(order[2]).toBe("Try again");
+    expect(order[0]).toBe(`Save ${r.name} to shortlist`);
+    expect(order[1]).toMatch(/^Official record/);
+    expect(order[2]).toMatch(/^Google/);
+    expect(order[3]).toBe("Try again");
     await page.keyboard.press("Tab");
     // Nothing traps: the next stop is not inside the map section.
     expect(await page.evaluate(() => !!document.activeElement?.closest('[data-testid="detail-map"]'))).toBe(false);

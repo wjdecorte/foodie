@@ -103,3 +103,30 @@ export const ArrowLeftIcon = (p: P) => (
     <path d="m11 6-6 6 6 6" />
   </Icon>
 );
+
+export const BookmarkIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M6.5 3.5h11v17L12 16.5l-5.5 4z" />
+  </Icon>
+);
+
+/** Two crossing arrows: pick at random. */
+export const ShuffleIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M3.5 7h3.2c3.3 0 4.6 10 8 10h5.3" />
+    <path d="M3.5 17h3.2c1.4 0 2.4-1.7 3.2-3.6M13.7 9.2C14.5 7.9 15.3 7 16.7 7H20" />
+    <path d="m17.5 4.5 2.5 2.5-2.5 2.5M17.5 14.5l2.5 2.5-2.5 2.5" />
+  </Icon>
+);
+
+export const ArrowUpIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M12 19.5v-15M5.5 11 12 4.5l6.5 6.5" />
+  </Icon>
+);
+
+export const ArrowDownIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M12 4.5v15M5.5 13 12 19.5l6.5-6.5" />
+  </Icon>
+);

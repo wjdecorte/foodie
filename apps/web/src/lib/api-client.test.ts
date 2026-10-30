@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, fetchRestaurant, fetchRestaurants } from "./api-client";
+import { ApiError, BY_IDS_MAX, fetchPick, fetchRestaurant, fetchRestaurants, fetchRestaurantsByIds } from "./api-client";
 
 const ok = { items: [], nextCursor: null, ratingFilterSkipped: [], mayHaveMore: false };
 const json = (body: unknown, status = 200) =>
@@ -60,5 +60,43 @@ describe("fetchRestaurant", () => {
     for (const body of [{ hello: 1 }, null, { ...detail, inspections: "no" }, { ...detail, sourceUrl: 3 }, { ...detail, item: null }]) {
       await expect(fetchRestaurant("x", undefined, { baseUrl: "http://x/api", fetch: json(body) })).rejects.toBeInstanceOf(ApiError);
     }
+  });
+});
+
+describe("fetchPick", () => {
+  const view = { establishment: { id: "e1", name: "X" }, health: { count: 0 }, google: null, yelp: null };
+  it("sends the canonical query including exclude to /api/restaurants/pick", async () => {
+    const f = json({ item: view, searchedAll: false });
+    const out = await fetchPick("areas=cobb&exclude=a%2Cb", undefined, { baseUrl: "http://x/api", fetch: f });
+    expect(out.item).toEqual(view);
+    expect(String(f.mock.calls[0]![0])).toBe("http://x/api/restaurants/pick?areas=cobb&exclude=a%2Cb");
+  });
+  it("accepts a null item and rejects other shapes and statuses", async () => {
+    expect(await fetchPick("", undefined, { baseUrl: "http://x/api", fetch: json({ item: null, searchedAll: true }) })).toEqual({ item: null, searchedAll: true });
+    for (const body of [{ item: 3, searchedAll: false }, { item: null }, null, { searchedAll: true }]) {
+      await expect(fetchPick("", undefined, { baseUrl: "http://x/api", fetch: json(body) })).rejects.toBeInstanceOf(ApiError);
+    }
+    await expect(fetchPick("", undefined, { baseUrl: "http://x/api", fetch: json({ error: "internal" }, 500) })).rejects.toMatchObject({ status: 500 });
+  });
+});
+
+describe("fetchRestaurantsByIds", () => {
+  const v = (id: string) => ({ establishment: { id }, health: {}, google: null, yelp: null });
+  it("chunks at the API cap and keeps request order across chunks", async () => {
+    const ids = Array.from({ length: BY_IDS_MAX + 2 }, (_, i) => `id-${i}`);
+    const f = vi.fn<typeof fetch>(async (input) => {
+      const requested = new URL(String(input)).searchParams.get("ids")!.split(",");
+      return new Response(JSON.stringify({ items: requested.map(v) }), { headers: { "content-type": "application/json" } });
+    });
+    const out = await fetchRestaurantsByIds(ids, undefined, { baseUrl: "http://x/api", fetch: f });
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(out.map((o) => o.establishment.id)).toEqual(ids);
+  });
+  it("makes no request for no ids, and throws ApiError on bad status or body", async () => {
+    const f = json({ items: [] });
+    expect(await fetchRestaurantsByIds([], undefined, { baseUrl: "http://x/api", fetch: f })).toEqual([]);
+    expect(f).not.toHaveBeenCalled();
+    await expect(fetchRestaurantsByIds(["a"], undefined, { baseUrl: "http://x/api", fetch: json({ error: "invalid_query" }, 400) })).rejects.toMatchObject({ status: 400 });
+    await expect(fetchRestaurantsByIds(["a"], undefined, { baseUrl: "http://x/api", fetch: json({ nope: 1 }) })).rejects.toBeInstanceOf(ApiError);
   });
 });

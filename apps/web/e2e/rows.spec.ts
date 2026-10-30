@@ -164,7 +164,7 @@ test.describe("desktop rows", () => {
     await expect(row.getByTestId("health-disclosure")).toContainText("No inspections in the last 24 months; latest 2022-01-05 score 88.");
   });
 
-  test("tab order inside a row follows the visual order: name, Google, health disclosure, official record, Show on map", async ({ page }) => {
+  test("tab order inside a row follows the visual order: name, Google, health disclosure, official record, Show on map, Save", async ({ page }) => {
     const row = await open(page, "Cumming Square Osteria");
     await row.getByRole("heading").getByRole("link").focus();
     const here = () => page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName);
@@ -176,7 +176,9 @@ test.describe("desktop rows", () => {
     await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: /^Official record/ })).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(row.getByRole("button", { name: /^Show on map/ })).toBeFocused(); // the row's last control
+    await expect(row.getByRole("button", { name: /^Show on map/ })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(row.getByRole("button", { name: /^Save Cumming Square Osteria to shortlist/ })).toBeFocused(); // the row's last control
     await page.keyboard.press("Tab");
     await expect(row.locator("xpath=following-sibling::li[1]").getByRole("heading").getByRole("link")).toBeFocused();
   });
@@ -403,6 +405,21 @@ for (const vp of WIDTHS) {
       );
       expect(gaps.length).toBeGreaterThan(5);
       for (const g of gaps) expect(g).toBeLessThanOrEqual(12);
+    });
+
+    test("a selected row (Selected badge, Show on map and Save together) keeps the same height and stays on one line", async ({ page }) => {
+      await page.goto("/");
+      await expect(rows(page)).toHaveCount(20);
+      const before = await rows(page).first().evaluate((e) => e.getBoundingClientRect().height);
+      await rows(page).first().getByRole("button", { name: /^Show on map/ }).click();
+      const list = page.getByRole("group", { name: "View" }).getByRole("button", { name: "List" });
+      if (await list.isVisible()) await list.click();
+      await expect(rows(page).first().getByTestId("selected-badge")).toBeVisible();
+      const row = rows(page).first();
+      expect(Math.abs((await row.evaluate((e) => e.getBoundingClientRect().height)) - before)).toBeLessThanOrEqual(2);
+      const tops = await row.locator(":scope > div:last-child").locator("button").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2)));
+      expect(tops.length).toBe(2); // Show on map and Save share one line
+      expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(2);
     });
 
     test("the list height does not change when the skeleton is replaced, with long, unlisted and unavailable rows", async ({ page }) => {

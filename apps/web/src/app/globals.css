@@ -394,6 +394,22 @@
     }
   }
 
+  /*
+   * The single authored motion: the Pick reveal. Opacity and a short upward slide, exponential
+   * ease-out, 200ms. Absent under prefers-reduced-motion (no animation at all, the panel just appears).
+   */
+  @media (prefers-reduced-motion: no-preference) {
+    .ak-reveal {
+      animation: ak-reveal var(--ak-duration-base) var(--ak-ease-out);
+    }
+  }
+  @keyframes ak-reveal {
+    from {
+      opacity: 0;
+      transform: translateY(-0.5rem);
+    }
+  }
+
   /* Loading skeleton ----------------------------------------------------------------------- */
   .ak-skel {
     background: var(--ak-color-skeleton-base);

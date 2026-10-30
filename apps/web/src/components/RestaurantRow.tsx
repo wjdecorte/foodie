@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { RestaurantView } from "@askkevin/core";
 import { CheckIcon, MapPinIcon } from "@/components/icons";
 import { cuisineLabel } from "@/lib/cuisines";
@@ -6,6 +7,7 @@ import { HealthBadge } from "./HealthBadge";
 import { MileMarker } from "./MileMarker";
 import { PriceTier } from "./PriceTier";
 import { GoogleLabel, RatingValue } from "./RatingBlock";
+import { SaveButton } from "./SaveButton";
 import { Slot, StatBox } from "./StatBox";
 
 /**
@@ -18,12 +20,21 @@ export function RestaurantRow({
   origin,
   selected = false,
   onShowOnMap,
+  showSave = true,
+  actions,
+  trailing,
 }: {
   view: RestaurantView;
   origin: { lat: number; lng: number } | null;
   /** This restaurant is the one selected on the map (aria-current + the keylined check badge). */
   selected?: boolean;
   onShowOnMap?: (id: string) => void;
+  /** The Save toggle in the actions row (default). The shortlist page has its own Remove instead. */
+  showSave?: boolean;
+  /** Extra controls at the left of the actions row (the shortlist page's Move up / Move down). */
+  actions?: ReactNode;
+  /** Extra controls at the right of the actions row, after Show on map and Save (the shortlist page's Remove). */
+  trailing?: ReactNode;
 }) {
   const e = view.establishment;
   // Only an ok Google block may speak for cuisine and price.
@@ -65,11 +76,13 @@ export function RestaurantRow({
                 </span>
               ))}
             </p>
-            {/*
-              Task 19: the Save / shortlist control goes here. Nothing is rendered yet; it will be a
-              44px box, zero width until then so it does not narrow the tags.
-            */}
-            <div data-slot="save" className="w-0 shrink-0" />
+            {/* Selected on the map: the keylined yellow badge with its check (shape cue). It lives here, not in the actions row, which must fit Show on map and Save on a 390px phone. */}
+            {selected && (
+              <span data-testid="selected-badge" className="ak-sel-badge shrink-0 !min-h-6">
+                <CheckIcon className="size-4" />
+                Selected
+              </span>
+            )}
           </div>
         </div>
         <MileMarker label={marker} />
@@ -83,27 +96,31 @@ export function RestaurantRow({
         price={<PriceTier tier={google?.priceTier} unavailable={google === null} />}
         health={<HealthBadge health={view.health} />}
       />
-      {onShowOnMap && (
-        <div className="flex min-h-11 items-center justify-between gap-2 md:min-h-9">
-          {selected ? (
-            <span data-testid="selected-badge" className="ak-sel-badge">
-              <CheckIcon className="size-4" />
-              Selected
-            </span>
-          ) : (
-            <span />
-          )}
-          <button
-            type="button"
-            aria-label={`Show on map: ${e.name}`}
-            className="ak-btn ak-btn-sign f-sign text-sm md:min-h-9"
-            onClick={() => onShowOnMap(e.id)}
-          >
-            <MapPinIcon className="size-4" />
-            Show on map
-          </button>
+      {/*
+        The actions row: always present so every row (and the skeleton's matching spacer) has the
+        same height. Extra controls (the shortlist page's Move up / Move down) at the left; Show on map, then Save, at the right
+        (DOM order = tab order: name, Google, health, Official record, Show on map, Save).
+      */}
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 md:min-h-9">
+        <div className="flex items-center gap-2">
+          {actions}
         </div>
-      )}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {onShowOnMap && (
+            <button
+              type="button"
+              aria-label={`Show on map: ${e.name}`}
+              className="ak-btn ak-btn-sign f-sign px-3 text-sm md:min-h-9"
+              onClick={() => onShowOnMap(e.id)}
+            >
+              <MapPinIcon className="size-4" />
+              Show on map
+            </button>
+          )}
+          {showSave && <SaveButton id={e.id} name={e.name} />}
+          {trailing}
+        </div>
+      </div>
     </li>
   );
 }
