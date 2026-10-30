@@ -87,7 +87,8 @@ test.describe("desktop rows", () => {
   test("an unmatched place keeps its row: quiet ratings and price states, no Google link", async ({ page }) => {
     const row = await open(page, "Ball Ground Biscuit Co.");
     await expect(row.getByTestId("rating-state")).toHaveText("Ratings unavailable");
-    await expect(row.getByText("Price not listed")).toBeVisible();
+    await expect(row.getByTestId("price-state")).toHaveAttribute("data-state", "unavailable");
+    await expect(row.getByTestId("price-state")).toHaveText(/^—Price unavailable$/);
     await expect(row.getByTestId("google-link")).toHaveCount(0);
     await expect(row.getByTestId("cuisine-tag")).toHaveCount(0);
     await expect(row.getByRole("heading")).toHaveText("Ball Ground Biscuit Co.");
@@ -177,7 +178,8 @@ test.describe("desktop rows", () => {
     const row = await open(page, r.name);
     await expect(row.getByRole("heading", { name: r.name })).toBeVisible();
     await expect(row.getByTestId("rating-state")).toHaveText("Ratings unavailable");
-    await expect(row.getByText("Price not listed")).toBeVisible();
+    await expect(row.getByTestId("price-state")).toHaveAttribute("data-state", "unavailable");
+    await expect(row.getByTestId("price-state")).toHaveText(/^—Price unavailable$/);
     await expect(row.getByTestId("health")).toContainText(`Health grade A, average ${avgText(r)}`);
     await expect(row.getByTestId("mile-marker")).toHaveText(/Cumming/);
     await expect(row.getByTestId("stat-box")).toBeVisible();
@@ -327,32 +329,6 @@ test.describe("phone rows", () => {
     expect(over).toBeLessThanOrEqual(0);
   });
 
-  test("row height does not depend on name wrapping: every real row equals the skeleton, and the list does not shift", async ({ page }) => {
-    // Six rows, longest names first, so wrapped names are certainly present.
-    await page.route("**/api/restaurants*", async (route) => {
-      const res = await route.fetch();
-      const body = await res.json();
-      body.items = [...body.items].sort((x: { establishment: { name: string } }, y: { establishment: { name: string } }) => y.establishment.name.length - x.establishment.name.length).slice(0, 6);
-      body.nextCursor = null;
-      await new Promise((r) => setTimeout(r, 600));
-      await route.fulfill({ response: res, json: body });
-    });
-    await page.goto("/?areas=north-fulton");
-    const list = page.locator("ul").filter({ has: page.getByTestId("skeleton-row") });
-    const sk = page.getByTestId("skeleton-row");
-    await expect(sk.first()).toBeVisible();
-    await expect(sk).toHaveCount(6);
-    const skRow = (await sk.first().boundingBox())!.height;
-    const skList = (await list.boundingBox())!.height;
-    await expect(rows(page)).toHaveCount(6);
-    const heights = await rows(page).evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
-    for (const h of heights) expect(Math.abs(h - skRow)).toBeLessThanOrEqual(2);
-    const wrapped = await rows(page).getByRole("heading").evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height > 40).length);
-    expect(wrapped, "at least one seeded name wraps at 390px").toBeGreaterThan(0);
-    const realList = (await page.getByRole("list", { name: "Restaurants" }).boundingBox())!.height;
-    expect(Math.abs(realList - skList)).toBeLessThanOrEqual(2);
-  });
-
   test("the sign-in-free links have a 44px hit area on phone", async ({ page }) => {
     const row = await open(page, "Cumming Square Osteria");
     const g = row.getByTestId("google-link");
@@ -372,4 +348,117 @@ test.describe("phone rows", () => {
       expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
     });
   }
+});
+
+type Item = { establishment: { name: string } };
+const WIDTHS = [
+  { w: 390, h: 844 },
+  { w: 768, h: 1024 },
+  { w: 1024, h: 768 },
+  { w: 1280, h: 800 },
+] as const;
+
+for (const vp of WIDTHS) {
+  test.describe(`stable row height at ${vp.w}px`, () => {
+    test.use({ viewport: { width: vp.w, height: vp.h } });
+
+    test("every loaded row (and Load more) equals the skeleton row; no blank band under one-line names", async ({ page }) => {
+      let first = true;
+      await page.route("**/api/restaurants*", async (route) => {
+        if (first) {
+          first = false;
+          await new Promise((r) => setTimeout(r, 700));
+        }
+        await route.continue();
+      });
+      await page.goto("/");
+      const sk = page.getByTestId("skeleton-row").first();
+      await expect(sk).toBeVisible();
+      const skRow = (await sk.boundingBox())!.height;
+      await expect(rows(page)).toHaveCount(20);
+      // evaluate-click: the Next dev toast can sit over the button at some viewport sizes.
+      await page.getByRole("button", { name: "Load more" }).evaluate((b) => (b as HTMLButtonElement).click());
+      await expect(rows(page).nth(20)).toBeVisible();
+      const heights = await rows(page).evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+      expect(heights.length).toBeGreaterThan(20);
+      for (const h of heights) expect(Math.abs(h - skRow)).toBeLessThanOrEqual(2);
+
+      // No blank band: one-line name to first tag.
+      const gaps = await rows(page).evaluateAll((els) =>
+        els.flatMap((e) => {
+          const a = e.querySelector("h3 a")!;
+          const tag = e.querySelector("[data-testid=cuisine-tag]");
+          if (!tag || a.getClientRects().length !== 1) return [];
+          return [tag.getBoundingClientRect().top - a.getBoundingClientRect().bottom];
+        }),
+      );
+      expect(gaps.length).toBeGreaterThan(5);
+      for (const g of gaps) expect(g).toBeLessThanOrEqual(12);
+    });
+
+    test("the list height does not change when the skeleton is replaced, with long, unlisted and unavailable rows", async ({ page }) => {
+      await page.route("**/api/restaurants*", async (route) => {
+        const res = await route.fetch();
+        const body = await res.json();
+        const items = (body.items as Item[]).slice();
+        const by = (n: string) => items.find((i) => i.establishment.name === n);
+        const pick = [
+          by("Sandy Springs Mediterranean Grill"),
+          by("Chattahoochee River Cafe"), // price not listed
+          by("Ball Ground Biscuit Co."), // unmatched: no rating, no price, no inspection
+          ...items,
+        ].filter((x, i, arr): x is Item => !!x && arr.indexOf(x) === i);
+        body.items = pick.slice(0, 6);
+        body.nextCursor = null;
+        await new Promise((r) => setTimeout(r, 700));
+        await route.fulfill({ response: res, json: body });
+      });
+      await page.goto("/?areas=north-fulton");
+      const sk = page.getByTestId("skeleton-row");
+      await expect(sk).toHaveCount(6);
+      const skList = (await page.locator("ul").filter({ has: sk.first() }).boundingBox())!.height;
+      const docBefore = await page.evaluate(() => document.documentElement.scrollHeight);
+      await expect(rows(page)).toHaveCount(6);
+      const realList = (await page.getByRole("list", { name: "Restaurants" }).boundingBox())!.height;
+      expect(Math.abs(realList - skList)).toBeLessThanOrEqual(2);
+      const docAfter = await page.evaluate(() => document.documentElement.scrollHeight);
+      // Real data adds the Load more-free list only; the status notice line may differ, so allow its own height change only if the list matched.
+      expect(Math.abs(docAfter - docBefore)).toBeLessThanOrEqual(2);
+    });
+
+    test("name wrapping is real and clamped, and a three-line name cannot grow the row", async ({ page }) => {
+      const LONG = "Sandy Springs Mediterranean Grill and Oyster Bar of North Fulton County";
+      await page.route("**/api/restaurants*", async (route) => {
+        const res = await route.fetch();
+        const body = await res.json();
+        const hit = body.items.find((i: Item) => i.establishment.name === "Sandy Springs Mediterranean Grill");
+        if (hit) hit.establishment.name = LONG;
+        await route.fulfill({ response: res, json: body });
+      });
+      await page.goto("/?areas=north-fulton");
+      const long = rowFor(page, LONG);
+      await expect(long).toBeVisible();
+      const anchor = long.locator("h3 a");
+      await expect(anchor).toHaveAccessibleName(LONG); // full name for assistive tech
+      await expect(anchor).toHaveAttribute("title", LONG);
+      const h = await rows(page).evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+      expect(Math.max(...h) - Math.min(...h)).toBeLessThanOrEqual(2);
+      const lines = await long.locator("h3").evaluate((h) => Math.round(h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight)));
+      expect(lines).toBeLessThanOrEqual(vp.w >= 1024 ? 1 : 2);
+    });
+  });
+}
+
+test.describe("name wrapping at 390px", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  test("the long seeded name wraps to two lines and a short one does not", async ({ page }) => {
+    await page.goto("/?areas=north-fulton");
+    const longA = rowFor(page, "Sandy Springs Mediterranean Grill").locator("h3 a");
+    await expect(longA).toBeVisible();
+    expect(await longA.evaluate((a) => a.getClientRects().length)).toBeGreaterThan(1);
+    await page.goto("/?areas=cobb");
+    const shortA = rowFor(page, "Mill Creek Deli").or(rowFor(page, "Cobb Parkway Thai")).locator("h3 a").first();
+    await expect(shortA).toBeVisible();
+    expect(await shortA.evaluate((a) => a.getClientRects().length)).toBe(1);
+  });
 });

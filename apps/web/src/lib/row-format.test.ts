@@ -84,7 +84,6 @@ describe("formatAverage", () => {
   it("shows whole numbers without a decimal and others with one", () => {
     expect(formatAverage(94)).toBe("94");
     expect(formatAverage(93.4)).toBe("93.4");
-    expect(formatAverage(93.4)).toBe("93.4");
     expect(formatAverage(81.5)).toBe("81.5");
     expect(formatAverage(100)).toBe("100");
     expect(formatAverage(70.04)).toBe("70");

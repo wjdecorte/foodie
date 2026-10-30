@@ -23,27 +23,35 @@ export function RestaurantRow({ view, origin }: { view: RestaurantView; origin: 
   return (
     <li data-testid="restaurant-row" className="ak-row flex flex-col gap-2.5 px-4 py-3.5">
       <div className="flex items-start justify-between gap-3">
-        <h3 className="min-h-[2lh] min-w-0 text-md font-semibold leading-snug">
-          <a href={`/restaurants/${e.id}`} className="f-sign text-on-panel [overflow-wrap:anywhere]">
-            {e.name}
-          </a>
-        </h3>
-        <MileMarker label={marker} />
-      </div>
-      <div className="flex min-h-6 items-center justify-between gap-2">
-        <p className="flex flex-wrap gap-1.5">
-          {cuisines.length > 0 && <span className="sr-only">Cuisine: </span>}
-          {cuisines.map((c) => (
-            <span key={c} data-testid="cuisine-tag" className="rounded-sm border border-panel-keyline px-1.5 text-xs leading-5">
-              {cuisineLabel(c)}
-            </span>
-          ))}
-        </p>
         {/*
-          Task 19: the Save / shortlist control goes here. Nothing is rendered yet; the 44px box
-          will be a 44px box; zero width until then so it does not narrow the tags.
+          Name + tags are one block with one reserved height (two name lines below md, one at md
+          and up, plus the tag row), so rows never change height with name length. The name is
+          clamped visually only: the full text stays in the DOM, the accessible name and title.
+          Spare space falls at the bottom of the block, above the stat box.
         */}
-        <div data-slot="save" className="w-0 shrink-0" />
+        <div className="flex min-h-[4.96875rem] min-w-0 flex-1 flex-col gap-1.5 md:min-h-[3.421875rem]">
+          <h3 className="line-clamp-2 text-md font-semibold leading-snug md:line-clamp-1">
+            <a href={`/restaurants/${e.id}`} title={e.name} className="f-sign text-on-panel [overflow-wrap:anywhere]">
+              {e.name}
+            </a>
+          </h3>
+          <div className="flex min-h-6 items-center justify-between gap-2">
+            <p className="flex flex-wrap gap-1.5">
+              {cuisines.length > 0 && <span className="sr-only">Cuisine: </span>}
+              {cuisines.map((c) => (
+                <span key={c} data-testid="cuisine-tag" className="rounded-sm border border-panel-keyline px-1.5 text-xs leading-5">
+                  {cuisineLabel(c)}
+                </span>
+              ))}
+            </p>
+            {/*
+              Task 19: the Save / shortlist control goes here. Nothing is rendered yet; it will be a
+              44px box, zero width until then so it does not narrow the tags.
+            */}
+            <div data-slot="save" className="w-0 shrink-0" />
+          </div>
+        </div>
+        <MileMarker label={marker} />
       </div>
       <StatBox
         rating={
@@ -51,7 +59,7 @@ export function RestaurantRow({ view, origin }: { view: RestaurantView; origin: 
             <RatingValue google={view.google} />
           </Slot>
         }
-        price={<PriceTier tier={google?.priceTier} />}
+        price={<PriceTier tier={google?.priceTier} unavailable={google === null} />}
         health={<HealthBadge health={view.health} />}
       />
     </li>
