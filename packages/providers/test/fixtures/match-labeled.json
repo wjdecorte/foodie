@@ -714,5 +714,749 @@
    "name": "Cherokee Dental",
    "address": "19 Elm St, Woodstock, GA 30188, USA"
   }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "CHICK-FIL-A #01234",
+   "address": "1234 HOLCOMB BRIDGE RD, ROSWELL, GA 30076"
+  },
+  "b": {
+   "name": "Chick-fil-A",
+   "address": "1234 Holcomb Bridge Rd, Roswell, GA 30076, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "MCDONALDS #5521",
+   "address": "500 N MAIN ST STE 100, ALPHARETTA, GA 30009"
+  },
+  "b": {
+   "name": "McDonald's",
+   "address": "500 N Main St Suite 100, Alpharetta, GA 30009, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "JOE'S PIZZA & PASTA",
+   "address": "210 PEACHTREE ST NE, ATLANTA, GA 30303"
+  },
+  "b": {
+   "name": "Joe's Pizza and Pasta",
+   "address": "210 Peachtree St NE, Atlanta, GA 30303, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "STARBUCKS COFFEE #1234",
+   "address": "75 WEST PACES FERRY RD NW, ATLANTA, GA 30305"
+  },
+  "b": {
+   "name": "Starbucks",
+   "address": "75 W Paces Ferry Rd NW, Atlanta, GA 30305, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "TACO BELL 31422",
+   "address": "4400 HIGHWAY 9, ALPHARETTA, GA 30004"
+  },
+  "b": {
+   "name": "Taco Bell",
+   "address": "4400 GA-9, Alpharetta, GA 30004, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "WAFFLE HOUSE #1020",
+   "address": "1020 STATE HWY 92, WOODSTOCK, GA 30188"
+  },
+  "b": {
+   "name": "Waffle House",
+   "address": "1020 GA-92, Woodstock, GA 30188, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "SUBWAY",
+   "address": "1600 SOUTH CHEROKEE AVENUE, CANTON, GA 30114"
+  },
+  "b": {
+   "name": "Subway",
+   "address": "1600 S Cherokee Ave, Canton, GA 30114, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "BURGER KING #9981",
+   "address": "2500 US HIGHWAY 41, MARIETTA, GA 30060"
+  },
+  "b": {
+   "name": "Burger King",
+   "address": "2500 US-41, Marietta, GA 30060, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "street-rename (expected non-match)",
+  "match": false,
+  "a": {
+   "name": "BURGER KING",
+   "address": "2500 US HIGHWAY 41 NW, MARIETTA, GA 30060"
+  },
+  "b": {
+   "name": "Burger King",
+   "address": "2500 Cobb Pkwy NW, Marietta, GA 30060, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "THE VARSITY INC",
+   "address": "61 NORTH AVE NW, ATLANTA, GA 30308"
+  },
+  "b": {
+   "name": "The Varsity",
+   "address": "61 North Ave NW, Atlanta, GA 30308, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "HOUSTONS RESTAURANT",
+   "address": "3539 NORTHSIDE PKWY NW, ATLANTA, GA 30327"
+  },
+  "b": {
+   "name": "Houston's Restaurant",
+   "address": "3539 Northside Pkwy NW, Atlanta, GA 30327, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "EL RINCON MEXICANO LLC",
+   "address": "1105-1107 BUFORD HWY, DORAVILLE, GA 30340"
+  },
+  "b": {
+   "name": "El Rincon Mexicano",
+   "address": "1107 Buford Hwy, Doraville, GA 30340, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "PHO 24",
+   "address": "3500 PEACHTREE RD NE # 12, ATLANTA, GA 30326"
+  },
+  "b": {
+   "name": "Pho 24",
+   "address": "3500 Peachtree Rd NE #12, Atlanta, GA 30326, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "DUNKIN DONUTS",
+   "address": "2100 SPRING RD SE, SMYRNA, GA 30080"
+  },
+  "b": {
+   "name": "Dunkin'",
+   "address": "2100 Spring Rd SE, Smyrna, GA 30080, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "DUNKIN",
+   "address": "2100 SPRING RD SE, SMYRNA, GA 30080"
+  },
+  "b": {
+   "name": "Dunkin' Donuts",
+   "address": "2100 Spring Rd SE, Smyrna, GA 30080, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "ZAXBYS #411",
+   "address": "3030 HAMILTON MILL ROAD, BUFORD, GA 30519"
+  },
+  "b": {
+   "name": "Zaxby's Chicken Fingers & Buffalo Wings",
+   "address": "3030 Hamilton Mill Rd, Buford, GA 30519, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "CHIPOTLE MEXICAN GRILL #2201",
+   "address": "1 EAST PACES FERRY ROAD, ATLANTA, GA 30305"
+  },
+  "b": {
+   "name": "Chipotle Mexican Grill",
+   "address": "1 E Paces Ferry Rd NE, Atlanta, GA 30305, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "JERSEY MIKES SUBS",
+   "address": "123 LAWRENCEVILLE-SUWANEE RD, LAWRENCEVILLE, GA 30043"
+  },
+  "b": {
+   "name": "Jersey Mike's Subs",
+   "address": "123 Lawrenceville Suwanee Rd, Lawrenceville, GA 30043, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "ATLANTA BREAD COMPANY",
+   "address": "1 PEACHTREE CIR STE B, ATLANTA, GA 30303"
+  },
+  "b": {
+   "name": "Atlanta Bread",
+   "address": "1 Peachtree Cir, Atlanta, GA 30303, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "LA FONDA LATINA",
+   "address": "1639 MCLENDON AVE NE, ATLANTA, GA 30307"
+  },
+  "b": {
+   "name": "La Fonda Latina Restaurant",
+   "address": "1639 McLendon Ave NE, Atlanta, GA 30307, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "HIBACHI EXPRESS",
+   "address": "5 SAINT JOHNS CT, ATLANTA, GA 30303"
+  },
+  "b": {
+   "name": "Hibachi Express",
+   "address": "5 St Johns Ct, Atlanta, GA 30303, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "FIVE GUYS BURGERS & FRIES",
+   "address": "900 MOUNT VERNON HWY NE, ATLANTA, GA 30328"
+  },
+  "b": {
+   "name": "Five Guys",
+   "address": "900 Mt Vernon Hwy NE, Atlanta, GA 30328, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "KROGER DELI",
+   "address": "450 NORTH ROAD 5, ATLANTA, GA 30301"
+  },
+  "b": {
+   "name": "Kroger Deli",
+   "address": "450 N Rd 5, Atlanta, GA 30301, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "PANDA EXPRESS #2020",
+   "address": "3333 HIGHWAY 78 W, SNELLVILLE, GA 30039"
+  },
+  "b": {
+   "name": "Panda Express",
+   "address": "3333 US-78 W, Snellville, GA 30039, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "WENDYS",
+   "address": "8100 STATE ROUTE 85, RIVERDALE, GA 30274"
+  },
+  "b": {
+   "name": "Wendy's",
+   "address": "8100 GA-85, Riverdale, GA 30274, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "GOLDEN CORRAL",
+   "address": "123 1ST AVENUE, DECATUR, GA 30030"
+  },
+  "b": {
+   "name": "Golden Corral Buffet & Grill",
+   "address": "123 1st Ave, Decatur, GA 30030, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "SMOKEY BONES BAR & FIRE GRILL",
+   "address": "2 E MAIN STREET, CANTON, GA 30114"
+  },
+  "b": {
+   "name": "Smokey Bones Bar & Fire Grill",
+   "address": "2 E Main St, Canton, GA 30114, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "BOB EVANS",
+   "address": "10 PEACHTREE INDUSTRIAL BLVD, NORCROSS, GA 30071"
+  },
+  "b": {
+   "name": "Bob Evans Restaurant",
+   "address": "10 Peachtree Industrial Blvd, Norcross, GA 30071, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "PAPA JOHNS PIZZA",
+   "address": "77 MARIETTA STREET NW SUITE 200, ATLANTA, GA 30303"
+  },
+  "b": {
+   "name": "Papa Johns Pizza",
+   "address": "77 Marietta St NW #200, Atlanta, GA 30303, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "CHINA KING",
+   "address": "4120 ROSWELL ROAD NE, ATLANTA, GA 30342"
+  },
+  "b": {
+   "name": "China King",
+   "address": "4120 Roswell Rd, Atlanta, GA 30342, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": false,
+  "a": {
+   "name": "CHICK-FIL-A #01234",
+   "address": "1234 HOLCOMB BRIDGE RD, ROSWELL, GA 30076"
+  },
+  "b": {
+   "name": "Chick-fil-A",
+   "address": "1236 Holcomb Bridge Rd, Roswell, GA 30076, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": false,
+  "a": {
+   "name": "MCDONALDS",
+   "address": "500 N MAIN ST, ALPHARETTA, GA 30009"
+  },
+  "b": {
+   "name": "McDonald's",
+   "address": "500 S Main St, Alpharetta, GA 30009, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": false,
+  "a": {
+   "name": "MCDONALDS",
+   "address": "500 N MAIN ST, ALPHARETTA, GA 30009"
+  },
+  "b": {
+   "name": "McDonald's",
+   "address": "500 Old Milton Pkwy, Alpharetta, GA 30009, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": false,
+  "a": {
+   "name": "MCDONALDS",
+   "address": "500 N MAIN ST, ALPHARETTA, GA 30009"
+  },
+  "b": {
+   "name": "McDonald's",
+   "address": "5000 N Main St, Alpharetta, GA 30009, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": false,
+  "a": {
+   "name": "JOES PIZZA",
+   "address": "210 PEACHTREE ST NE, ATLANTA, GA 30303"
+  },
+  "b": {
+   "name": "Joe's Pizza & Pasta",
+   "address": "450 Marietta St NW, Atlanta, GA 30313, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": false,
+  "a": {
+   "name": "JOES PIZZA",
+   "address": "210 PEACHTREE ST NE, ATLANTA, GA 30303"
+  },
+  "b": {
+   "name": "Joe's Pizza",
+   "address": "450 Marietta St NW, Atlanta, GA 30313, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": false,
+  "a": {
+   "name": "PHO 24",
+   "address": "3500 PEACHTREE RD NE # 12, ATLANTA, GA 30326"
+  },
+  "b": {
+   "name": "Starbucks",
+   "address": "3500 Peachtree Rd NE, Atlanta, GA 30326, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": false,
+  "a": {
+   "name": "PHO 24",
+   "address": "3500 PEACHTREE RD NE # 12, ATLANTA, GA 30326"
+  },
+  "b": {
+   "name": "Sushi Palace",
+   "address": "3500 Peachtree Rd NE #14, Atlanta, GA 30326, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": false,
+  "a": {
+   "name": "SUBWAY",
+   "address": "100 MAIN ST, ATLANTA, GA 30303"
+  },
+  "b": {
+   "name": "Subway",
+   "address": "100 Main St, Marietta, GA 30060, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": false,
+  "a": {
+   "name": "SUBWAY",
+   "address": "100 MAIN ST, ATLANTA, GA 30303"
+  },
+  "b": {
+   "name": "Subway",
+   "address": "200 Main St, Atlanta, GA 30303, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": false,
+  "a": {
+   "name": "TACO BELL",
+   "address": "100 HIGHWAY 9, ALPHARETTA, GA"
+  },
+  "b": {
+   "name": "Taco Bell",
+   "address": "100 Highway 92, Woodstock, GA 30188, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": false,
+  "a": {
+   "name": "TACO BELL",
+   "address": "4400 HIGHWAY 9, ALPHARETTA, GA 30004"
+  },
+  "b": {
+   "name": "Taco Bell",
+   "address": "4400 Highway 20, Cumming, GA 30040, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": false,
+  "a": {
+   "name": "WAFFLE HOUSE #1020",
+   "address": "1020 STATE HWY 92, WOODSTOCK, GA 30188"
+  },
+  "b": {
+   "name": "Waffle House",
+   "address": "1020 GA-9, Woodstock, GA 30188, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": false,
+  "a": {
+   "name": "CHINA KING",
+   "address": "4120 ROSWELL ROAD NE, ATLANTA, GA 30342"
+  },
+  "b": {
+   "name": "China Garden",
+   "address": "4120 Roswell Rd NE, Atlanta, GA 30342, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": false,
+  "a": {
+   "name": "PIZZA HUT",
+   "address": "1 MAIN ST, ATLANTA, GA"
+  },
+  "b": {
+   "name": "Pizza Hut Express",
+   "address": "1 Main St, Atlanta, GA 30303, USA"
+  },
+  "ambiguous": true
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "ABC RESTAURANT GROUP LLC DBA SUSHI HOUSE",
+   "address": "55 MAIN ST, ATLANTA, GA"
+  },
+  "b": {
+   "name": "Sushi House",
+   "address": "55 Main St, Atlanta, GA 30303, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "TOKYO SUSHI",
+   "address": "55 MAIN ST, ATLANTA, GA"
+  },
+  "b": {
+   "name": "Tokyo Sushi Bar & Grill",
+   "address": "55 Main St, Atlanta, GA 30303, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "CHICK FIL A",
+   "address": "1234 HWY 9 N, ROSWELL, GA"
+  },
+  "b": {
+   "name": "Chick-fil-A",
+   "address": "1234 Highway 9 N, Roswell, GA 30076, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "CHICK FIL A",
+   "address": "1234 HWY 9 N, ROSWELL, GA"
+  },
+  "b": {
+   "name": "Chick-fil-A",
+   "address": "1234 Georgia 9, Roswell, GA 30076, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "CHICK FIL A",
+   "address": "1234 HWY 9 N, ROSWELL, GA"
+  },
+  "b": {
+   "name": "Chick-fil-A",
+   "address": "1234 GA-9 N, Roswell, GA 30076, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "BOJANGLES FAMOUS CHICKEN N BISCUITS",
+   "address": "9 PEACHTREE ST, ATLANTA, GA"
+  },
+  "b": {
+   "name": "Bojangles",
+   "address": "9 Peachtree St, Atlanta, GA 30303, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "KFC",
+   "address": "1500 BUFORD HIGHWAY, ATLANTA, GA"
+  },
+  "b": {
+   "name": "Kentucky Fried Chicken",
+   "address": "1500 Buford Hwy, Atlanta, GA 30340, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "TACO BELL",
+   "address": "900 PEACHTREE ST, ATLANTA, GA"
+  },
+  "b": {
+   "name": "Taco Bell",
+   "address": "900 Peachtree St NE, Atlanta, GA 30309, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": false,
+  "a": {
+   "name": "PUBLIX DELI",
+   "address": "900 PEACHTREE ST, ATLANTA, GA"
+  },
+  "b": {
+   "name": "Publix Super Market",
+   "address": "900 Peachtree St, Atlanta, GA, USA"
+  },
+  "ambiguous": true
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": true,
+  "a": {
+   "name": "JOES PIZZA",
+   "address": "210 PEACHTREE ST NE, ATLANTA"
+  },
+  "b": {
+   "name": "Joe's Pizza & Pasta",
+   "address": "210 Peachtree St NE, Atlanta, GA 30303, USA"
+  },
+  "ambiguous": true
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": false,
+  "a": {
+   "name": "JIMMY JOHNS",
+   "address": "12 EAST MAIN STREET, CANTON, GA"
+  },
+  "b": {
+   "name": "Jimmy John's",
+   "address": "12 W Main St, Canton, GA 30114, USA"
+  }
+ },
+ {
+  "section": "held-out, added after review",
+  "category": "held-out",
+  "match": false,
+  "a": {
+   "name": "THE PIZZA PLACE",
+   "address": "12 MAIN ST, X, GA"
+  },
+  "b": {
+   "name": "Pizza Place",
+   "address": "12 Main St, Y, GA, USA"
+  }
  }
 ]

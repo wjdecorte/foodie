@@ -3,6 +3,8 @@ import { MATCH_THRESHOLD, matchScore, type MatchInput } from "./match";
 import labeled from "../test/fixtures/match-labeled.json";
 
 interface Pair {
+  section?: string;
+  ambiguous?: boolean;
   category: string;
   match: boolean;
   a: MatchInput;
@@ -10,33 +12,59 @@ interface Pair {
 }
 const pairs = labeled as Pair[];
 
+/** Precision/recall at MATCH_THRESHOLD; ambiguous pairs are excluded from the gates. */
+function evaluate(set: Pair[]) {
+  let tp = 0;
+  let fp = 0;
+  let fn = 0;
+  const misses: string[] = [];
+  for (const p of set.filter((x) => !x.ambiguous)) {
+    const s = matchScore(p.a, p.b);
+    const predicted = s >= MATCH_THRESHOLD;
+    if (predicted && p.match) tp++;
+    else if (predicted) {
+      fp++;
+      misses.push(`FP ${p.category}: ${p.a.name} | ${p.a.address} | ${p.b.name} | ${p.b.address} = ${s}`);
+    } else if (p.match) {
+      fn++;
+      misses.push(`FN ${p.category}: ${p.a.name} | ${p.a.address} | ${p.b.name} | ${p.b.address} = ${s}`);
+    }
+  }
+  return { precision: tp / (tp + fp), recall: tp / (tp + fn), misses: misses.join("\n") };
+}
+const original = pairs.filter((p) => !p.section);
+const heldOut = pairs.filter((p) => p.section);
+
 describe("labeled set", () => {
-  it("has at least 40 pairs of both labels", () => {
-    expect(pairs.length).toBeGreaterThanOrEqual(40);
-    expect(pairs.filter((p) => p.match).length).toBeGreaterThanOrEqual(15);
-    expect(pairs.filter((p) => !p.match).length).toBeGreaterThanOrEqual(15);
+  it("has at least 40 original pairs of both labels, plus the held-out section", () => {
+    expect(original.length).toBeGreaterThanOrEqual(40);
+    expect(original.filter((p) => p.match).length).toBeGreaterThanOrEqual(15);
+    expect(original.filter((p) => !p.match).length).toBeGreaterThanOrEqual(15);
+    expect(heldOut.length).toBeGreaterThanOrEqual(45);
   });
 
-  it("meets precision >= 0.98 and recall >= 0.80 at MATCH_THRESHOLD", () => {
-    let tp = 0;
-    let fp = 0;
-    let fn = 0;
-    const misses: string[] = [];
-    for (const p of pairs) {
-      const predicted = matchScore(p.a, p.b) >= MATCH_THRESHOLD;
-      if (predicted && p.match) tp++;
-      else if (predicted && !p.match) {
-        fp++;
-        misses.push(`FP ${p.category}: ${p.a.name} | ${p.b.name} = ${matchScore(p.a, p.b)}`);
-      } else if (!predicted && p.match) {
-        fn++;
-        misses.push(`FN ${p.category}: ${p.a.name} | ${p.b.name} = ${matchScore(p.a, p.b)}`);
-      }
-    }
-    const precision = tp / (tp + fp);
-    const recall = tp / (tp + fn);
-    expect(precision, misses.join("\n")).toBeGreaterThanOrEqual(0.98);
-    expect(recall, misses.join("\n")).toBeGreaterThanOrEqual(0.8);
+  it("original pairs: precision >= 0.98 and recall >= 0.80", () => {
+    const r = evaluate(original);
+    expect(r.precision, r.misses).toBeGreaterThanOrEqual(0.98);
+    expect(r.recall, r.misses).toBeGreaterThanOrEqual(0.8);
+  });
+
+  it("held-out pairs (independent reviewer): precision >= 0.98 and recall >= 0.85", () => {
+    const r = evaluate(heldOut);
+    expect(r.precision, r.misses).toBeGreaterThanOrEqual(0.98);
+    expect(r.recall, r.misses).toBeGreaterThanOrEqual(0.85);
+  });
+
+  it("union: precision >= 0.98 and recall >= 0.85", () => {
+    const r = evaluate(pairs);
+    expect(r.precision, r.misses).toBeGreaterThanOrEqual(0.98);
+    expect(r.recall, r.misses).toBeGreaterThanOrEqual(0.85);
+  });
+
+  it("ambiguous non-matches never score as a confident match (>= 0.95)", () => {
+    const amb = pairs.filter((p) => p.ambiguous && !p.match);
+    expect(amb.length).toBeGreaterThan(0);
+    for (const p of amb) expect(matchScore(p.a, p.b)).toBeLessThan(0.95);
   });
 
   it("is symmetric on every labeled pair", () => {
@@ -47,6 +75,47 @@ describe("labeled set", () => {
     const far = pairs.filter((p) => p.category === "chain-5mi");
     expect(far.length).toBeGreaterThan(0);
     for (const p of far) expect(matchScore(p.a, p.b)).toBeLessThan(0.5);
+  });
+});
+
+describe("structural rules", () => {
+  const dph = (name: string, addr: string) => ({ name, address: addr });
+  it("same street address in a different city or ZIP does not auto-match", () => {
+    const a = dph("SUBWAY", "100 MAIN ST, ATLANTA, GA 30303");
+    expect(matchScore(a, dph("Subway", "100 Main St, Marietta, GA 30060, USA"))).toBeLessThan(MATCH_THRESHOLD);
+    expect(matchScore(dph("SUBWAY", "100 MAIN ST, ATLANTA, GA"), dph("Subway", "100 Main St, Marietta, GA, USA"))).toBeLessThan(
+      MATCH_THRESHOLD,
+    );
+    // equal ZIP wins over a mailing-city difference; a missing city/ZIP stays lenient
+    expect(matchScore(dph("SUBWAY", "100 MAIN ST, MABLETON, GA 30126"), dph("Subway", "100 Main St, Smyrna, GA 30126, USA"))).toBeGreaterThanOrEqual(0.95);
+    expect(matchScore(dph("SUBWAY", "100 MAIN ST"), dph("Subway", "100 Main St, Marietta, GA 30060, USA"))).toBeGreaterThanOrEqual(0.95);
+  });
+
+  it("conflicting directionals do not auto-match; a missing one is ignored", () => {
+    expect(matchScore(dph("MCDONALDS", "500 N MAIN ST"), dph("McDonald's", "500 S Main St"))).toBeLessThan(MATCH_THRESHOLD);
+    expect(matchScore(dph("MCDONALDS", "500 N MAIN ST"), dph("McDonald's", "500 Main St"))).toBeGreaterThanOrEqual(0.95);
+    expect(matchScore(dph("MCDONALDS", "1 E PACES FERRY RD"), dph("McDonald's", "1 E Paces Ferry Rd NE"))).toBeGreaterThanOrEqual(0.95);
+  });
+
+  it("containment needs an exact street; it cannot rescue same-name different-address pairs", () => {
+    const g = dph("Five Guys", "900 Mt Vernon Hwy NE, Atlanta, GA 30328, USA");
+    expect(matchScore(dph("FIVE GUYS BURGERS & FRIES", "900 MOUNT VERNON HWY NE, ATLANTA, GA"), g)).toBeGreaterThanOrEqual(0.9);
+    expect(matchScore(dph("FIVE GUYS BURGERS & FRIES", "910 MOUNT VERNON HWY NE, ATLANTA, GA"), g)).toBeLessThan(0.6);
+    expect(matchScore(dph("FIVE GUYS BURGERS & FRIES", "900 PEACHTREE ST NE, ATLANTA, GA"), g)).toBeLessThan(0.6);
+  });
+
+  it("a generic-only name is not 'contained'", () => {
+    expect(matchScore(dph("BIG DOG GRILL", "5 MAIN ST"), dph("Grill", "5 Main St"))).toBeLessThan(MATCH_THRESHOLD);
+  });
+
+  it("expands chain abbreviations, SAINT/ST, DBA and a bare 'N'", () => {
+    const addr = "1 MAIN ST, ATLANTA, GA";
+    expect(matchScore(dph("KFC", addr), dph("Kentucky Fried Chicken", "1 Main St, Atlanta, GA"))).toBeGreaterThanOrEqual(0.95);
+    expect(matchScore(dph("BK #12", addr), dph("Burger King", "1 Main St, Atlanta, GA"))).toBeGreaterThanOrEqual(0.95);
+    expect(matchScore(dph("X", "5 SAINT JOHNS CT"), dph("X", "5 St Johns Ct"))).toBeGreaterThanOrEqual(0.95);
+    expect(matchScore(dph("ACME LLC DBA SUSHI HOUSE", addr), dph("Sushi House", "1 Main St, Atlanta, GA"))).toBeGreaterThanOrEqual(0.95);
+    expect(matchScore(dph("D/B/A SUSHI HOUSE", addr), dph("Sushi House", "1 Main St, Atlanta, GA"))).toBeGreaterThanOrEqual(0.95);
+    expect(matchScore(dph("BOJANGLES CHICKEN N BISCUITS", addr), dph("Bojangles Chicken & Biscuits", "1 Main St, Atlanta, GA"))).toBeGreaterThanOrEqual(0.95);
   });
 });
 

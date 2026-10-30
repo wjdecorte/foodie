@@ -10,10 +10,21 @@ the URL, logs or error messages). Field selection: `X-Goog-FieldMask` header, al
 | Purpose | Request | Field mask |
 |---|---|---|
 | Match a DPH record to a place | `POST /places:searchText` body `{textQuery, locationBias?, maxResultCount: 5}` | `places.id,places.displayName,places.formattedAddress,places.location,places.primaryType,places.types,places.businessStatus` |
+| Re-read a matched place (`lookup(placeId)`) | `GET /places/{placeId}` | `id,displayName,formattedAddress,location,types,primaryType,businessStatus` |
 | Ratings for a place | `GET /places/{placeId}` | `id,rating,userRatingCount,priceLevel,primaryType,types,googleMapsUri,businessStatus` |
 
 With coordinates the query is `name` plus a 500 m circular `locationBias`; without them
 (DPH records have none) there is no bias and the query is `"name address"`.
+
+`lookup(placeId, signal?)` returns a `MatchCandidate`, or `null` on HTTP 404 (place gone); it
+is used to refresh stored coordinates (Google allows storing them for at most 30 days) and
+shares the error mapping and key-safety rules of the other methods.
+
+`isFoodPlace({types, primaryType})` (`food.ts`) decides whether a search result is a
+restaurant-like business: an allowlist of food types plus any `*_restaurant`; schools,
+hospitals and lodging (as primary type) and stores that merely sell food (grocery,
+supermarket, convenience store, gas station) are rejected unless a restaurant type is also
+present. Scoring of candidates against DPH records lives in `../match.ts` (`matchScore`).
 
 ## Why field masks / billing
 

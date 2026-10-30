@@ -121,7 +121,8 @@ describe("matching", () => {
     expect(row.coordsRefreshedAt).toBeNull();
     expect(row.matchAttemptedAt).toEqual(NOW);
     const reviews = await db.select().from(matchReview).where(eq(matchReview.establishmentId, e.id));
-    expect(reviews.map((x) => x.candidateId).sort()).toEqual(["g-far", "g-near", "g-other"]);
+    // g-other (unrelated name) and g-far (other address) score 0.5, under REVIEW_MIN
+    expect(reviews.map((x) => x.candidateId)).toEqual(["g-near"]);
     for (const rv of reviews) {
       expect(rv.provider).toBe("google");
       expect(rv.status).toBe("pending");
@@ -133,9 +134,9 @@ describe("matching", () => {
   it("keeps only the best three review candidates", async () => {
     const e = await seed();
     const cs = ["a", "b", "c", "d", "e"].map((x) =>
-      cand({ id: `g-${x}`, name: `Midnight Taqueria ${x}`, address: "123 Canton St, Roswell, GA" }),
+      cand({ id: `g-${x}`, name: `Luigi's Pizza ${x}`, address: "123 Canton St, Roswell, GA" }),
     );
-    // all name-mismatched at the exact address: score 0.5 + 0.5*nameSim, between 0.5 and the threshold
+    // partial name match at the exact address: about 0.7, between REVIEW_MIN and the threshold
     const r = await run(fake(() => cs));
     expect(r.queued).toBe(1);
     const reviews = await db.select().from(matchReview).where(eq(matchReview.establishmentId, e.id));
@@ -144,7 +145,7 @@ describe("matching", () => {
 
   it("does not re-query within retryAfterDays and never duplicates review rows", async () => {
     const e = await seed();
-    const mid = cand({ id: "g-mid", name: "Midnight Taqueria", address: "123 Canton St, Roswell, GA" });
+    const mid = cand({ id: "g-mid", name: "Luigi's Pizza & Pasta Bar", address: "123 Canton St, Roswell, GA" });
     const g = fake(() => [mid]);
     await run(g);
     expect(g.searches).toHaveLength(1);
@@ -197,6 +198,31 @@ describe("matching", () => {
     expect((await load(owner.id)).googlePlaceId).toBe("g-luigis");
     const reviews = await db.select().from(matchReview).where(eq(matchReview.establishmentId, dup.id));
     expect(reviews.map((x) => x.candidateId)).toEqual(["g-luigis"]);
+  });
+
+  it("a score between 0.5 and REVIEW_MIN is rejected, not queued", async () => {
+    await seed();
+    const g = fake(() => [cand({ name: "Midnight Taqueria" })]);
+    expect(await run(g)).toEqual({ ...zero, rejected: 1 });
+    expect(await db.select().from(matchReview)).toHaveLength(0);
+  });
+
+  it("assigning a match deletes the establishment's pending Google reviews (others stay)", async () => {
+    const e = await seed();
+    const other = await seed({ dphId: "other" });
+    const row = (establishmentId: string, status: string, candidateId: string) => ({
+      establishmentId, provider: "google" as const, candidateId, candidateName: "x", candidateAddress: "y", score: 0.7, status,
+    });
+    await db.insert(matchReview).values([
+      row(e.id, "pending", "old-1"),
+      row(e.id, "rejected", "old-2"),
+      row(other.id, "pending", "old-3"),
+    ]);
+    await db.update(establishment).set({ matchAttemptedAt: NOW }).where(eq(establishment.id, other.id));
+    const r = await run(fake());
+    expect(r.matched).toBe(1);
+    const left = (await db.select().from(matchReview)).map((x) => x.candidateId).sort();
+    expect(left).toEqual(["old-2", "old-3"]);
   });
 
   it("two unmatched establishments competing for one candidate: the first wins, the second is queued", async () => {
@@ -255,6 +281,28 @@ describe("coordinate refresh", () => {
     const f = await load(fresh.id);
     expect(f.lat).toBe(1);
     expect(f.coordsRefreshedAt).toEqual(daysAgo(27));
+  });
+
+  it("clearing a match deletes its pending Google reviews", async () => {
+    const e = await seed({ googlePlaceId: "g-gone", lat: 1, lng: 2, coordsRefreshedAt: daysAgo(40) });
+    await db.insert(matchReview).values({
+      establishmentId: e.id, provider: "google", candidateId: "old", candidateName: "x", candidateAddress: "y", score: 0.7,
+    });
+    await run(fake(() => [], () => null));
+    expect(await db.select().from(matchReview).where(eq(matchReview.establishmentId, e.id))).toHaveLength(0);
+  });
+
+  it("refreshLimit caps refreshes separately from the matching limit", async () => {
+    for (let i = 0; i < 3; i++) await seed({ dphId: `rl${i}`, googlePlaceId: `g-rl${i}`, lat: 1, lng: 2, coordsRefreshedAt: daysAgo(60) });
+    for (let i = 0; i < 2; i++) await seed({ dphId: `ml${i}`, name: `OTHER ${i}` });
+    const g = fake(() => [], (id) => cand({ id }));
+    const r = await run(g, { refreshLimit: 2, limit: 1 });
+    expect(r.refreshed).toBe(2);
+    expect(r.rejected).toBe(1);
+    expect(g.lookups).toHaveLength(2);
+    // default refreshLimit (500) is not constrained by a small matching limit
+    const r2 = await run(g, { limit: 1, now: new Date(NOW.getTime() + 1000) });
+    expect(r2.refreshed).toBe(1);
   });
 
   it("honors a custom refreshAfterDays", async () => {

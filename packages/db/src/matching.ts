@@ -1,13 +1,17 @@
 // Google matching for DPH establishments (spec 4.1, 7.5).
 //
-// Two phases per run, each bounded by `limit`:
+// Intended cadence: roughly weekly. Two phases per run, with separate caps (`refreshLimit`,
+// default 500, for refresh; `limit`, default 100, for matching) so a stale backlog cannot starve
+// matching and matching cannot starve the 30-day coordinate refresh. Refresh runs first. At
+// ~500 refreshes a week and a 28-day threshold, up to ~2000 matched rows stay compliant; raise
+// `refreshLimit` or run more often for a larger catalogue.
 //  1. Coordinate refresh. Google's terms let us store coordinates for at most 30 days, so any
 //     matched row whose coords_refreshed_at is NULL or older than `refreshAfterDays` (28) is
 //     re-read with Place Details. A place that is gone (404) or CLOSED_PERMANENTLY has its
 //     match cleared and match_attempted_at reset so it is re-matched on the next run.
 //  2. Matching. Unmatched rows never tried (or last tried > `retryAfterDays` ago) are searched
 //     by name + street address (DPH rows have no coordinates). The best food-place candidate
-//     scores >= MATCH_THRESHOLD => stored; best >= REVIEW_MIN => top three go to match_review;
+//     scores >= MATCH_THRESHOLD => stored; best >= REVIEW_MIN (0.6) => top three go to match_review;
 //     otherwise rejected. Every outcome stamps match_attempted_at so rows are not re-queried
 //     every run, except provider errors, which leave it untouched so the row is retried.
 //
@@ -29,7 +33,7 @@ import { establishment, matchReview } from "./schema.ts";
 
 const DAY_MS = 86_400_000;
 /** Lowest score worth a human look. */
-export const REVIEW_MIN = 0.5;
+export const REVIEW_MIN = 0.6;
 const REVIEW_MAX_CANDIDATES = 3;
 const PG_UNIQUE_VIOLATION = "23505";
 
@@ -38,6 +42,8 @@ export interface RunMatchingDeps {
   google: MatchProvider;
   now: Date;
   limit?: number;
+  /** Cap on coordinate refreshes per run; default 500. */
+  refreshLimit?: number;
   refreshAfterDays?: number;
   retryAfterDays?: number;
 }
@@ -59,6 +65,7 @@ function uniqueViolation(e: unknown): boolean {
 export async function runMatching(deps: RunMatchingDeps): Promise<RunMatchingResult> {
   const { db, google, now } = deps;
   const limit = deps.limit ?? 100;
+  const refreshLimit = deps.refreshLimit ?? 500;
   const refreshBefore = new Date(now.getTime() - (deps.refreshAfterDays ?? 28) * DAY_MS);
   const retryBefore = new Date(now.getTime() - (deps.retryAfterDays ?? 30) * DAY_MS);
   const result: RunMatchingResult = { matched: 0, queued: 0, rejected: 0, refreshed: 0, cleared: 0, errors: 0 };
@@ -90,7 +97,7 @@ export async function runMatching(deps: RunMatchingDeps): Promise<RunMatchingRes
       ),
     )
     .orderBy(asc(establishment.id))
-    .limit(limit);
+    .limit(refreshLimit);
 
   for (const row of stale) {
     const ok = await guarded(async () => {
@@ -102,18 +109,21 @@ export async function runMatching(deps: RunMatchingDeps): Promise<RunMatchingRes
           .where(eq(establishment.id, row.id));
         result.refreshed++;
       } else {
-        await db
-          .update(establishment)
-          .set({
-            googlePlaceId: null,
-            matchConfidence: null,
-            lat: null,
-            lng: null,
-            coordsRefreshedAt: null,
-            matchAttemptedAt: null,
-            updatedAt: now,
-          })
-          .where(eq(establishment.id, row.id));
+        await db.transaction(async (tx) => {
+          await tx
+            .update(establishment)
+            .set({
+              googlePlaceId: null,
+              matchConfidence: null,
+              lat: null,
+              lng: null,
+              coordsRefreshedAt: null,
+              matchAttemptedAt: null,
+              updatedAt: now,
+            })
+            .where(eq(establishment.id, row.id));
+          await dropPendingReviews(tx, row.id);
+        });
         clearedNow.push(row.id);
         result.cleared++;
       }
@@ -182,31 +192,48 @@ export async function runMatching(deps: RunMatchingDeps): Promise<RunMatchingRes
   }
   return result;
 
-  /** One UPDATE; false when another establishment already owns the candidate id. */
+  /** One transaction; false when another establishment already owns the candidate id. */
   async function assign(id: string, c: MatchCandidate, score: number): Promise<boolean> {
     try {
-      const updated = await db
-        .update(establishment)
-        .set({
-          googlePlaceId: c.id,
-          matchConfidence: score,
-          lat: c.lat,
-          lng: c.lng,
-          coordsRefreshedAt: now,
-          matchAttemptedAt: now,
-          updatedAt: now,
-        })
-        .where(
-          and(
-            eq(establishment.id, id),
-            sql`NOT EXISTS (SELECT 1 FROM ${establishment} o WHERE o.google_place_id = ${c.id} AND o.id <> ${id})`,
-          ),
-        )
-        .returning({ id: establishment.id });
-      return updated.length > 0;
+      return await db.transaction(async (tx) => {
+        const updated = await tx
+          .update(establishment)
+          .set({
+            googlePlaceId: c.id,
+            matchConfidence: score,
+            lat: c.lat,
+            lng: c.lng,
+            coordsRefreshedAt: now,
+            matchAttemptedAt: now,
+            updatedAt: now,
+          })
+          .where(
+            and(
+              eq(establishment.id, id),
+              sql`NOT EXISTS (SELECT 1 FROM ${establishment} o WHERE o.google_place_id = ${c.id} AND o.id <> ${id})`,
+            ),
+          )
+          .returning({ id: establishment.id });
+        if (updated.length === 0) return false;
+        await dropPendingReviews(tx, id);
+        return true;
+      });
     } catch (e) {
       if (uniqueViolation(e)) return false; // lost a race for the same place id
       throw e;
     }
   }
+}
+
+/** A matched or cleared establishment has no use for its still-pending Google review rows. */
+async function dropPendingReviews(tx: Pick<Db, "delete">, establishmentId: string): Promise<void> {
+  await tx
+    .delete(matchReview)
+    .where(
+      and(
+        eq(matchReview.establishmentId, establishmentId),
+        eq(matchReview.provider, "google"),
+        eq(matchReview.status, "pending"),
+      ),
+    );
 }
