@@ -74,6 +74,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
         NODE_ENV: "development",
         DATABASE_URL: testDb.url,
         ASK_KEVIN_E2E_FAKE_GOOGLE: "1",
+        ASK_KEVIN_E2E: "1", // e2e server only: hides the dev indicator (see next.config.ts)
         GOOGLE_PLACES_API_KEY: "",
         NEXT_DIST_DIR: ".next-e2e", // separate from a developer's own `next dev` (.next)
         NEXT_TELEMETRY_DISABLED: "1",

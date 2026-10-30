@@ -27,10 +27,13 @@ export function RestaurantRow({ view, origin }: { view: RestaurantView; origin: 
           Name + tags are one block with one reserved height (two name lines below md, one at md
           and up, plus the tag row), so rows never change height with name length. The name is
           clamped visually only: the full text stays in the DOM, the accessible name and title.
-          Spare space falls at the bottom of the block, above the stat box.
+          Spare space falls at the bottom of the block, above the stat box. The h3 clips (line-clamp
+          is overflow:hidden), so px-2/py-1.5 with equal negative margins give the 5px focus ring room
+          without changing layout. A tag row that wraps to two lines would exceed the reserved
+          min-h (acceptable: tags are 1-2 short words; the all-rows height test would catch it).
         */}
         <div className="flex min-h-[4.96875rem] min-w-0 flex-1 flex-col gap-1.5 md:min-h-[3.421875rem]">
-          <h3 className="line-clamp-2 text-md font-semibold leading-snug md:line-clamp-1">
+          <h3 className="-mx-2 -my-1.5 line-clamp-2 px-2 py-1.5 text-md font-semibold leading-snug md:line-clamp-1">
             <a href={`/restaurants/${e.id}`} title={e.name} className="f-sign text-on-panel [overflow-wrap:anywhere]">
               {e.name}
             </a>

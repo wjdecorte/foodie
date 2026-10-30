@@ -15,6 +15,20 @@ const rowFor = (page: Page, name: string): Locator => rows(page).filter({ has: p
 const avgText = (r: SeedRestaurant) => String(Math.round(averageOf(r)! * 10) / 10);
 const one = (n: number) => n.toLocaleString("en-US");
 
+/** Height once styles have applied (a dev-mode first paint can precede the stylesheet) and the box is stable. */
+async function settledHeight(loc: Locator, atLeast = 120): Promise<number> {
+  let h = 0;
+  await expect
+    .poll(async () => {
+      const next = await loc.first().evaluate((el) => el.getBoundingClientRect().height);
+      const stable = next === h;
+      h = next;
+      return stable && next >= atLeast;
+    })
+    .toBe(true);
+  return h;
+}
+
 const AREA_OF = (r: SeedRestaurant) => r.area;
 async function open(page: Page, name: string): Promise<Locator> {
   await page.goto(`/?areas=${AREA_OF(seed(name))}`);
@@ -228,7 +242,7 @@ test.describe("desktop rows", () => {
     await page.goto("/");
     const sk = page.getByTestId("skeleton-row").first();
     await expect(sk).toBeVisible();
-    const skHeight = (await sk.boundingBox())!.height;
+    const skHeight = await settledHeight(sk);
     release();
     await expect(rows(page).first()).toBeVisible();
     const heights = await rows(page).evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
@@ -374,10 +388,9 @@ for (const vp of WIDTHS) {
       await page.goto("/");
       const sk = page.getByTestId("skeleton-row").first();
       await expect(sk).toBeVisible();
-      const skRow = (await sk.boundingBox())!.height;
+      const skRow = await settledHeight(sk);
       await expect(rows(page)).toHaveCount(20);
-      // evaluate-click: the Next dev toast can sit over the button at some viewport sizes.
-      await page.getByRole("button", { name: "Load more" }).evaluate((b) => (b as HTMLButtonElement).click());
+      await page.getByRole("button", { name: "Load more" }).click();
       await expect(rows(page).nth(20)).toBeVisible();
       const heights = await rows(page).evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
       expect(heights.length).toBeGreaterThan(20);
@@ -416,13 +429,12 @@ for (const vp of WIDTHS) {
       await page.goto("/?areas=north-fulton");
       const sk = page.getByTestId("skeleton-row");
       await expect(sk).toHaveCount(6);
-      const skList = (await page.locator("ul").filter({ has: sk.first() }).boundingBox())!.height;
+      const skList = await settledHeight(page.locator("ul").filter({ has: sk.first() }), 400);
       const docBefore = await page.evaluate(() => document.documentElement.scrollHeight);
       await expect(rows(page)).toHaveCount(6);
       const realList = (await page.getByRole("list", { name: "Restaurants" }).boundingBox())!.height;
       expect(Math.abs(realList - skList)).toBeLessThanOrEqual(2);
       const docAfter = await page.evaluate(() => document.documentElement.scrollHeight);
-      // Real data adds the Load more-free list only; the status notice line may differ, so allow its own height change only if the list matched.
       expect(Math.abs(docAfter - docBefore)).toBeLessThanOrEqual(2);
     });
 
@@ -462,3 +474,46 @@ test.describe("name wrapping at 390px", () => {
     expect(await shortA.evaluate((a) => a.getClientRects().length)).toBe(1);
   });
 });
+
+const FOCUS_VIEWS = [
+  { name: "desktop-1280x800", viewport: { width: 1280, height: 800 } },
+  { name: "phone-390x844", viewport: { width: 390, height: 844 } },
+] as const;
+for (const v of FOCUS_VIEWS) {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`the focus ring on a row name link is not clipped by any ancestor (${v.name} ${scheme})`, async ({ page }) => {
+      await page.setViewportSize(v.viewport);
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+      await page.goto("/");
+      await expect(rows(page)).toHaveCount(20);
+      // Keyboard-focus the first row's name link (so :focus-visible applies).
+      const first = rows(page).first().locator("h3 a");
+      for (let i = 0; i < 60 && !(await first.evaluate((a) => a === document.activeElement)); i++) await page.keyboard.press("Tab");
+      await expect(first).toBeFocused();
+      const res = await first.evaluate((a) => {
+        const cs = getComputedStyle(a);
+        const grow = parseFloat(cs.outlineWidth) + parseFloat(cs.outlineOffset);
+        const r = a.getBoundingClientRect();
+        const ring = { l: r.left - grow, t: r.top - grow, r: r.right + grow, b: r.bottom + grow };
+        const clipped: string[] = [];
+        for (let el = a.parentElement; el; el = el.parentElement) {
+          const o = getComputedStyle(el);
+          if (o.overflowX === "visible" && o.overflowY === "visible") continue;
+          const b = el.getBoundingClientRect();
+          // Padding box: inside the borders (and ignoring scrollbars).
+          const box = { l: b.left + el.clientLeft, t: b.top + el.clientTop, r: b.left + el.clientLeft + el.clientWidth, b: b.top + el.clientTop + el.clientHeight };
+          const tol = 0.5;
+          if (ring.l < box.l - tol || ring.t < box.t - tol || ring.r > box.r + tol || ring.b > box.b + tol) {
+            clipped.push(`${el.tagName}.${el.className.toString().slice(0, 40)} ring=${JSON.stringify(ring)} box=${JSON.stringify(box)}`);
+          }
+        }
+        return { grow, style: cs.outlineStyle, clipped };
+      });
+      expect(res.style).toBe("solid");
+      expect(res.grow).toBeGreaterThanOrEqual(5);
+      expect(res.clipped).toEqual([]);
+      const dir = process.env["SHOTS_DIR"];
+      if (dir) await rows(page).first().screenshot({ path: `${dir}/${v.name}-${scheme}-name-focus.png` });
+    });
+  }
+}
