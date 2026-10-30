@@ -11,14 +11,15 @@
     "test:e2e": "echo 'no e2e tests yet'"
   },
   "dependencies": {
-    "next": "16.4.3",
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
     "@askkevin/api": "workspace:*",
     "@askkevin/core": "workspace:*",
     "@askkevin/db": "workspace:*",
     "@askkevin/providers": "workspace:*",
-    "@askkevin/ui-tokens": "workspace:*"
+    "@askkevin/ui-tokens": "workspace:*",
+    "hono": "^4.13.14",
+    "next": "16.4.3",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",
