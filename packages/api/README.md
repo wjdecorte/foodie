@@ -6,6 +6,7 @@ Hono app (`createApp(deps)`) serving the restaurant picker API. `AppType` is exp
 
 - `GET /restaurants` -> `{ items, nextCursor, ratingFilterSkipped, mayHaveMore }`
 - `GET /restaurants/pick` -> `{ item }` (random restaurant that passes the filters; `exclude` skips ids)
+- `GET /restaurants/by-ids?ids=a,b,c` -> `{ items }` (at most 50 uuids, else `400 invalid_query`; items come back in the requested order, enriched like every other view; unknown and non-candidate ids are silently skipped and repeats deduped; a missing `ids` param is 400, an empty one gives `[]`)
 - `GET /restaurants/:id` -> `{ item, inspections, sourceUrl }` (all stored inspections, newest first; 404 for unknown, malformed or non-candidate ids)
 
 Errors: `400 {error:"invalid_query", issues}`, `400 {error:"invalid_cursor"}`, `404 {error:"not_found"}`, `500 {error:"internal"}`.

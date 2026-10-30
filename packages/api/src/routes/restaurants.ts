@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { validator } from "hono/validator";
 import { applyFilters, sortRestaurants, summarizeHealth, type Filters, type RestaurantView } from "@askkevin/core";
-import { encodeCursor, getCandidateById, queryCandidates, type CandidateRow, type Db } from "@askkevin/db";
+import { encodeCursor, getCandidateById, getCandidatesByIds, queryCandidates, type CandidateRow, type Db } from "@askkevin/db";
 import type { RatingProvider } from "@askkevin/providers";
 import type { Budget } from "../budget";
 import type { TtlCache } from "../cache";
@@ -59,6 +59,18 @@ const queryValidator = validator("query", (value, c) => {
   if (!r.ok) return c.json({ error: "invalid_query" as const, issues: r.issues }, 400);
   // Client-facing input type stays the raw query strings (what `hc` sends); handlers re-parse.
   return value as QueryInput;
+});
+
+const BY_IDS_MAX = 50;
+
+/** `ids` is required (it may be empty), at most 50 comma-separated uuids. */
+const byIdsValidator = validator("query", (value, c) => {
+  const raw = (value as Record<string, unknown>)["ids"];
+  const ids = typeof raw === "string" ? (raw === "" ? [] : raw.split(",")) : null;
+  if (ids === null || ids.length > BY_IDS_MAX || !ids.every((i) => UUID_RE.test(i))) {
+    return c.json({ error: "invalid_query" as const }, 400);
+  }
+  return { ids: ids.map((i) => i.toLowerCase()) };
 });
 
 function parsed(raw: QueryInput): ParsedQuery {
@@ -209,6 +221,12 @@ export function restaurantRoutes(deps: AppDeps) {
     .get("/restaurants", queryValidator, async (c) => c.json(await list(parsed(c.req.valid("query")))))
     // Registered before /:id so "pick" is not treated as an id.
     .get("/restaurants/pick", queryValidator, async (c) => c.json(await pick(parsed(c.req.valid("query")))))
+    // Registered before /:id so "by-ids" is not treated as an id.
+    .get("/restaurants/by-ids", byIdsValidator, async (c) => {
+      const rows = await getCandidatesByIds(deps.db, c.req.valid("query").ids);
+      const items = rows.length > 0 ? await enrich(rows, enrichDeps()) : [];
+      return c.json({ items });
+    })
     .get("/restaurants/:id", async (c) => {
       const id = c.req.param("id");
       const row = UUID_RE.test(id) ? await getCandidateById(deps.db, id) : null;

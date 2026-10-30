@@ -565,6 +565,77 @@ describe("GET /restaurants/:id", () => {
   });
 });
 
+describe("GET /restaurants/by-ids", () => {
+  const byIds = async (app: ReturnType<typeof setup>["app"], ids: string) => {
+    const res = await app.request(`/restaurants/by-ids?ids=${ids}`);
+    return { status: res.status, body: (await res.json()) as { items: RestaurantView[]; error?: string } };
+  };
+  const nameList = (b: { items: RestaurantView[] }) => b.items.map((i) => i.establishment.name);
+
+  it("returns views in the requested order, enriched like the other routes", async () => {
+    const { app } = setup();
+    const { status, body } = await byIds(app, [idOf["r-5"], idOf["r-1"], idOf["r-30"]].join(","));
+    expect(status).toBe(200);
+    expect(nameList(body)).toEqual(["r-5", "r-1", "r-30"]);
+    expect(body.items[1]!.google?.status).toBe("ok");
+    expect(body.items[1]!.health).toMatchObject({ average: 82, count: 2 });
+  });
+
+  it("silently skips unknown and non-candidate ids and dedupes repeats", async () => {
+    const { app } = setup();
+    const ids = [idOf["r-2"], "00000000-0000-4000-8000-000000000000", idOf["nc-coords"], idOf["r-2"], idOf["r-0"]!.toUpperCase()].join(",");
+    const { status, body } = await byIds(app, ids);
+    expect(status).toBe(200);
+    expect(nameList(body)).toEqual(["r-2", "r-0"]);
+  });
+
+  it("returns an empty list for an empty ids value", async () => {
+    const { app } = setup();
+    expect(await byIds(app, "")).toEqual({ status: 200, body: { items: [] } });
+  });
+
+  it("rejects more than 50 ids and non-uuid ids with 400 invalid_query", async () => {
+    const { app } = setup();
+    const many = Array.from({ length: 51 }, () => idOf["r-1"]).join(",");
+    const fifty = Array.from({ length: 50 }, () => idOf["r-1"]).join(",");
+    expect((await byIds(app, fifty)).status).toBe(200);
+    for (const ids of [many, "not-a-uuid", `${idOf["r-1"]},nope`]) {
+      const r = await byIds(app, ids);
+      expect(r.status).toBe(400);
+      expect(r.body.error).toBe("invalid_query");
+    }
+  });
+
+  it("serves health-only items when the provider is down, and unavailable ratings with google null", async () => {
+    for (const o of [{ mode: "down" as const }, { google: null }]) {
+      const { app } = setup(o);
+      const { status, body } = await byIds(app, [idOf["r-3"], idOf["r-4"]].join(","));
+      expect(status).toBe(200);
+      expect(nameList(body)).toEqual(["r-3", "r-4"]);
+      expect(body.items[0]!.google?.status).toBe("unavailable");
+      expect(body.items[0]!.health.average).not.toBeNull();
+    }
+  });
+
+  it("is not shadowed by /restaurants/:id", async () => {
+    const { app } = setup();
+    const res = await app.request("/restaurants/by-ids");
+    expect(res.status).toBe(400); // ids is required here; /:id would have answered 404 not_found
+    expect(((await res.json()) as { error: string }).error).toBe("invalid_query");
+  });
+
+  it("is typed for the hc client", async () => {
+    const { app } = setup();
+    const client = hc<AppType>("http://localhost", {
+      fetch: (input: string | URL | Request, init?: RequestInit) => app.fetch(new Request(input, init)),
+    });
+    const res = await client.restaurants["by-ids"].$get({ query: { ids: idOf["r-1"]! } });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    if ("items" in body) expectTypeOf(body.items[0]!.health.average).toEqualTypeOf<number | null>();
+  });
+});
+
 describe("errors and typed client", () => {
   it("returns a sanitized 500 and logs only the message without URLs", async () => {
     const broken = {
