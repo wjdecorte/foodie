@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { filterCuisines } from "@/lib/cuisines";
-import { CheckIcon, ChevronDownIcon, SearchIcon } from "@/components/icons";
+import { CUISINES, cuisineLabel, filterCuisines } from "@/lib/cuisines";
+import { CheckIcon, ChevronDownIcon, CloseIcon, SearchIcon } from "@/components/icons";
 
 /**
  * Cuisine multi-select (OR semantics): a button that opens a searchable checklist in a native
@@ -18,6 +18,7 @@ export function CuisinePicker({ selected, onToggle, onClear }: { selected: strin
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const [query, setQuery] = useState("");
+  const [expanded, setExpanded] = useState(false);
   const matches = useMemo(() => filterCuisines(query), [query]);
 
   // Place the popover under (or above) the button before it is shown, and focus the search field.
@@ -49,7 +50,9 @@ export function CuisinePicker({ selected, onToggle, onClear }: { selected: strin
       if ((e as ToggleEvent).newState === "open") place();
     };
     const onToggle = (e: Event) => {
-      if ((e as ToggleEvent).newState === "open") searchRef.current?.focus();
+      const open = (e as ToggleEvent).newState === "open";
+      setExpanded(open);
+      if (open) searchRef.current?.focus();
       else setQuery("");
     };
     pop.addEventListener("beforetoggle", onBefore);
@@ -83,6 +86,7 @@ export function CuisinePicker({ selected, onToggle, onClear }: { selected: strin
   }
 
   const count = selected.length;
+  const unknown = selected.filter((s) => !CUISINES.some((c) => c.slug === s));
   return (
     <div className="flex flex-col gap-1">
       <button
@@ -91,11 +95,13 @@ export function CuisinePicker({ selected, onToggle, onClear }: { selected: strin
         className="ak-btn ak-btn-sign f-sign justify-between gap-3"
         popoverTarget={popId}
         aria-haspopup="dialog"
+        aria-expanded={expanded}
+        aria-label={count > 0 ? `Cuisine, ${count} selected` : "Cuisine"}
       >
         <span>Cuisine</span>
         {count > 0 && (
           <span
-            aria-label={`${count} selected`}
+            aria-hidden="true"
             className="grid min-w-6 place-items-center rounded-pill border-2 border-panel-keyline bg-selection px-1.5 text-xs font-bold leading-5 text-on-selection tabular-nums"
           >
             {count}
@@ -127,6 +133,22 @@ export function CuisinePicker({ selected, onToggle, onClear }: { selected: strin
             Clear
           </button>
         </div>
+        {unknown.length > 0 && (
+          <div className="flex flex-wrap gap-2 px-3 pt-2">
+            {unknown.map((slug) => (
+              <button
+                key={slug}
+                type="button"
+                aria-label={`Remove ${cuisineLabel(slug)}`}
+                className="ak-btn ak-btn-page f-page min-h-11 gap-1.5 px-2 text-sm"
+                onClick={() => onToggle(slug)}
+              >
+                {cuisineLabel(slug)}
+                <CloseIcon className="size-4" />
+              </button>
+            ))}
+          </div>
+        )}
         <ul ref={listRef} className="min-h-0 flex-1 overflow-y-auto px-2 py-1" aria-label="Cuisines">
           {matches.length === 0 && <li className="px-2 py-3 text-sm text-ink-muted">No cuisine matches &ldquo;{query.trim()}&rdquo;.</li>}
           {matches.map((c) => {

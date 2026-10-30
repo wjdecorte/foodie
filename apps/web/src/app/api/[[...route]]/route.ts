@@ -23,6 +23,7 @@ function build(): (req: Request) => Response | Promise<Response> {
   const key = process.env.GOOGLE_PLACES_API_KEY;
   budget ??= createMemoryBudget({ daily: { google: dailyBudget() } });
   const { db } = createDb(url);
+  // The guard reads NODE_ENV at runtime (it is "production" under `next start` and on Vercel).
   // E2E only: a deterministic fake Google, active solely when NODE_ENV !== "production" AND
   // ASK_KEVIN_E2E_FAKE_GOOGLE === "1" (guard enforced inside selectE2eFakeGoogle; null otherwise).
   const google = selectE2eFakeGoogle() ?? (key ? createGoogle({ apiKey: key }) : null);

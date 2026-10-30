@@ -21,6 +21,9 @@ export function FiltersSheet({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  // Closing through the dialog (not by unmounting it) returns focus to the Filters button, as
+  // Escape does; the dialog's `close` event then unmounts the sheet via onClose.
+  const close = () => (ref.current?.open ? ref.current.close() : onClose());
 
   useEffect(() => {
     const d = ref.current;
@@ -35,7 +38,7 @@ export function FiltersSheet({
         <h2 id={titleId} className="text-lg font-bold">
           Filters
         </h2>
-        <button type="button" className="ak-btn ak-btn-sign f-sign px-0" aria-label="Close filters" onClick={onClose}>
+        <button type="button" className="ak-btn ak-btn-sign f-sign px-0" aria-label="Close filters" onClick={close}>
           <CloseIcon className="size-6" />
         </button>
       </div>
@@ -44,7 +47,7 @@ export function FiltersSheet({
         <button type="button" className="ak-btn ak-btn-sign f-sign" disabled={!canClear} onClick={onClearAll}>
           Clear all
         </button>
-        <button type="button" className="ak-btn ak-btn-primary f-fill flex-1 border-panel-keyline" onClick={onClose}>
+        <button type="button" className="ak-btn ak-btn-primary f-fill flex-1 border-panel-keyline" onClick={close}>
           Done
         </button>
       </div>

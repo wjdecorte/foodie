@@ -27,6 +27,15 @@ function subscribe(onChange: () => void): () => void {
 const getSnapshot = (): string => window.location.search;
 const getServerSnapshot = (): string => "";
 
+/** false while hydrating (the server snapshot has no URL), true once the real URL has been read. */
+export function useHydrated(): boolean {
+  return useSyncExternalStore(
+    () => () => undefined,
+    () => true,
+    () => false,
+  );
+}
+
 export function useBrowseState() {
   const search = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const state = useMemo(() => browseStateFromSearchParams(new URLSearchParams(search)), [search]);

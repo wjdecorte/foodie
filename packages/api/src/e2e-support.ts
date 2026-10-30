@@ -31,6 +31,7 @@ const TIERS: ReadonlyArray<PriceTier | null> = [1, 2, 2, 3, 4, null];
 
 type Env = Record<string, string | undefined>;
 
+/** Reads NODE_ENV at runtime (not build-time inlined): it is "production" under `next start` and on Vercel. */
 export function e2eFakeGoogleEnabled(env: Env = process.env): boolean {
   return env["NODE_ENV"] !== "production" && env["ASK_KEVIN_E2E_FAKE_GOOGLE"] === "1";
 }

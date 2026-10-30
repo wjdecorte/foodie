@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { APP_NAME } from "@askkevin/core";
 import { activeFilterLabels, apiQueryString, clearFilter, type BrowseState } from "@/lib/filter-url";
-import { useBrowseState } from "@/hooks/use-browse-state";
+import { useBrowseState, useHydrated } from "@/hooks/use-browse-state";
 import { useNearMe } from "@/hooks/use-near-me";
 import { useRestaurants } from "@/hooks/use-restaurants";
 import { SlidersIcon } from "@/components/icons";
@@ -18,6 +18,7 @@ const RESULTS_ID = "results";
 
 export function BrowseApp() {
   const [state, update] = useBrowseState();
+  const hydrated = useHydrated();
   const near = useNearMe();
   const [sheetOpen, setSheetOpen] = useState(false);
 
@@ -33,8 +34,18 @@ export function BrowseApp() {
     [update, forgetPosition],
   );
 
+  // Forget the stored position whenever the URL's near-me goes from set to unset (Back/Forward,
+  // an edited URL). Not a plain `nearMe === null` effect: request() stores the position before
+  // the URL gains `nearme`.
+  const wasNear = useRef(state.nearMe !== null);
+  useEffect(() => {
+    const on = state.nearMe !== null;
+    if (wasNear.current && !on) forgetPosition();
+    wasNear.current = on;
+  }, [state.nearMe, forgetPosition]);
+
   const query = apiQueryString(state, near.coords);
-  const { state: data, loadMore, retry } = useRestaurants(query);
+  const { state: data, loadMore, retry } = useRestaurants(query, hydrated);
 
   const nearActive = state.nearMe !== null && near.coords !== null;
   const { request: requestPosition } = near;
@@ -128,7 +139,7 @@ export function BrowseApp() {
         </FiltersSheet>
       )}
 
-      <div className="grid min-h-0 flex-1 md:grid-cols-[minmax(24rem,36rem)_1fr]">
+      <main className="grid min-h-0 flex-1 md:grid-cols-[minmax(24rem,36rem)_1fr]">
         <div
           id={RESULTS_ID}
           role="tabpanel"
@@ -140,6 +151,7 @@ export function BrowseApp() {
           <ResultList
             data={data}
             browse={state}
+            nearPending={state.nearMe !== null && near.coords === null}
             onRetry={retry}
             onLoadMore={loadMore}
             onClearFilter={(label) => updateState((s) => clearFilter(s, label))}
@@ -147,7 +159,7 @@ export function BrowseApp() {
           />
         </div>
         <MapPlaceholder />
-      </div>
+      </main>
     </div>
   );
 }

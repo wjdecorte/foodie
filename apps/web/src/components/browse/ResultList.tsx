@@ -62,6 +62,7 @@ export function resultCountText(state: RestaurantsState): string {
 export function ResultList({
   data,
   browse,
+  nearPending,
   onRetry,
   onLoadMore,
   onClearFilter,
@@ -69,6 +70,8 @@ export function ResultList({
 }: {
   data: RestaurantsState;
   browse: BrowseState;
+  /** nearme is in the URL but this tab has no position, so the list is not filtered by distance. */
+  nearPending: boolean;
   onRetry: () => void;
   onLoadMore: () => void;
   onClearFilter: (label: FilterLabel) => void;
@@ -84,6 +87,7 @@ export function ResultList({
       </div>
       <p role="status" aria-live="polite" data-testid="result-count" className="text-sm text-ink-muted">
         {resultCountText(data)}
+        {nearPending && data.status === "ready" && ". Showing all results; share your location to filter by distance."}
       </p>
 
       {data.status === "ready" && data.ratingsSkipped && (
@@ -99,12 +103,7 @@ export function ResultList({
       )}
 
       {data.status === "loading" && (
-        <>
-          <div className="sr-only" role="status">
-            {data.searching ? "Still searching for matching restaurants" : "Loading restaurants"}
-          </div>
-          <SkeletonRows />
-        </>
+<SkeletonRows />
       )}
 
       {data.status === "error" && (

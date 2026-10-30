@@ -93,8 +93,19 @@ test.describe("desktop browse", () => {
         const cs = getComputedStyle(el);
         const forLabel = el.id ? document.querySelector(`label[for="${el.id}"]`)?.textContent : null;
         const label = el.getAttribute("aria-label") || forLabel || el.textContent || "";
-        const ring =
-          (cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) >= 2) || (cs.boxShadow !== "none" && cs.boxShadow !== "");
+        // Token colour expected for this surface: focusRingOnSign over guide/panel/primary fills,
+        // focusRing on page surfaces.
+        const resolve = (v: string) => {
+          const probe = document.createElement("i");
+          probe.style.color = `var(${v})`;
+          document.body.appendChild(probe);
+          const c = getComputedStyle(probe).color;
+          probe.remove();
+          return c;
+        };
+        const onSign = el.classList.contains("f-fill") || !!el.closest("header, section[aria-label='Filters']");
+        const want = resolve(onSign ? "--ak-color-focus-ring-on-sign" : "--ak-color-focus-ring");
+        const ring = cs.outlineStyle === "solid" && parseFloat(cs.outlineWidth) >= 2 && cs.outlineColor === want;
         return { label: label.trim().replace(/\s+/g, " "), ring, tag: el.tagName };
       });
       if (!info) break;
@@ -201,6 +212,32 @@ test.describe("desktop browse", () => {
     expect(res.height).toBeGreaterThan(150);
   });
 
+  test("a deep link issues exactly one API request, carrying the deep-link query", async ({ page }) => {
+    const urls: string[] = [];
+    page.on("request", (r) => {
+      if (r.url().includes("/api/restaurants")) urls.push(r.url());
+    });
+    await page.goto("/?cuisines=italian&priceMin=2&priceMax=2");
+    await expect(rows(page).first()).toBeVisible();
+    await expect(page.getByRole("group", { name: "Price range" }).getByRole("button", { name: "$$", exact: true })).toHaveAttribute("aria-pressed", "true");
+    expect(urls).toHaveLength(1);
+    expect(new URL(urls[0]!).search).toBe("?cuisines=italian&priceMin=2&priceMax=2");
+  });
+
+  test("cuisines from the URL that are not in the list can be removed one by one", async ({ page }) => {
+    await page.goto("/?cuisines=ethiopian,italian");
+    const trigger = page.getByRole("button", { name: /^Cuisine/ });
+    await expect(trigger).toHaveAccessibleName("Cuisine, 2 selected");
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await page.getByRole("button", { name: "Remove Ethiopian" }).click();
+    await expect(page).toHaveURL(/\?cuisines=italian$/);
+    await expect(page.getByRole("button", { name: "Remove Ethiopian" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  });
+
   test("Load more appends the next page without duplicates", async ({ page }) => {
     await page.goto("/");
     await expect(rows(page)).toHaveCount(20);
@@ -295,12 +332,15 @@ test.describe("desktop browse", () => {
       if (n === 1) {
         await route.fulfill({ json: { items: [], nextCursor: "next", ratingFilterSkipped: [], mayHaveMore: true } });
       } else {
-        await route.continue();
+        // the mocked cursor is not real: continue to the real API without it
+        const u = new URL(route.request().url());
+        u.searchParams.delete("cursor");
+        await route.continue({ url: u.toString() });
       }
     });
     await page.goto("/");
     await expect(rows(page).first()).toBeVisible();
-    expect(n).toBeGreaterThanOrEqual(2);
+    expect(n).toBe(2);
   });
 });
 
@@ -352,6 +392,47 @@ test.describe("near me", () => {
     await context.close();
   });
 
+  test("the stored position is rounded, never logged, and forgotten when Near me goes off", async ({ browser }) => {
+    const context = await browser.newContext({
+      permissions: ["geolocation"],
+      geolocation: { latitude: 34.07543, longitude: -84.29412 },
+      baseURL: process.env["E2E_BASE_URL"],
+    });
+    const page = await context.newPage();
+    const logs: string[] = [];
+    page.on("console", (m) => logs.push(m.text()));
+    const stored = () => page.evaluate(() => window.sessionStorage.getItem("ask-kevin:nearme"));
+    const turnOn = async () => {
+      await page.getByRole("button", { name: "Near me" }).click();
+      await expect(page).toHaveURL(/nearme=5/);
+      const raw = await stored();
+      expect(raw).not.toBeNull();
+      expect(raw).not.toMatch(/\d+\.\d{3,}/); // at most 2 decimals
+      const hs = await page.evaluate(() => JSON.stringify(window.history.state));
+      expect(hs).not.toMatch(/\d+\.\d{3,}/);
+    };
+    await page.goto("/");
+    await expect(rows(page)).toHaveCount(20);
+
+    await turnOn();
+    await page.getByRole("button", { name: "Near me" }).click(); // off by button
+    await expect(page).toHaveURL(/^[^?]*$/);
+    expect(await stored()).toBeNull();
+
+    await turnOn();
+    await page.getByRole("button", { name: "Clear all" }).click();
+    await expect(page).toHaveURL(/^[^?]*$/);
+    expect(await stored()).toBeNull();
+
+    await turnOn();
+    await page.goBack(); // off by browser Back
+    await expect(page).toHaveURL(/^[^?]*$/);
+    await expect.poll(stored).toBeNull();
+
+    expect(logs.join("\n")).not.toMatch(/34\.0754|84\.2941/);
+    await context.close();
+  });
+
   test("a denied or unavailable location shows a message and leaves the filter off", async ({ browser }) => {
     const context = await browser.newContext({ baseURL: process.env["E2E_BASE_URL"] }); // no geolocation permission
     const page = await context.newPage();
@@ -370,6 +451,7 @@ test.describe("near me", () => {
     await page.goto("/?nearme=5");
     await expect(page.getByRole("button", { name: "Near me" })).toHaveAttribute("aria-pressed", "false");
     await expect(page.getByTestId("nearme-message")).toContainText("Share your location");
+    await expect(page.getByTestId("result-count")).toContainText("Showing all results; share your location to filter by distance");
     await expect(page.getByLabel("Radius")).toHaveValue("5");
     await context.close();
   });
@@ -408,6 +490,21 @@ test.describe("phone", () => {
     await expect(open).toHaveAccessibleName("Filters, 3 active");
     const want = namesWhere((r) => r.area === "cobb" && r.cuisine === "italian" && priceOf(r) === 2);
     await expect.poll(() => rowNames(page)).toEqual(want);
+  });
+
+  test("focus returns to the Filters button after Done, the close button and Escape", async ({ page }) => {
+    await page.goto("/");
+    const open = page.getByRole("button", { name: /^Filters/ });
+    const sheet = page.getByRole("dialog", { name: "Filters" });
+    for (const how of ["done", "x", "escape"] as const) {
+      await open.click();
+      await expect(sheet).toBeVisible();
+      if (how === "done") await sheet.getByRole("button", { name: "Done" }).click();
+      else if (how === "x") await sheet.getByRole("button", { name: "Close filters" }).click();
+      else await page.keyboard.press("Escape");
+      await expect(sheet).toBeHidden();
+      await expect(open).toBeFocused();
+    }
   });
 
   test("the cuisine popover inside the sheet is not clipped", async ({ page }) => {
