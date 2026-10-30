@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { schema, type Db } from "../src/index.ts";
-import { InvalidCursorError, queryCandidates } from "../src/candidates.ts";
+import { InvalidCursorError, encodeCursor, getCandidateById, queryCandidates } from "../src/candidates.ts";
 import { createTestDb } from "./harness.ts";
 
 type Seed = Partial<typeof schema.establishment.$inferInsert> & { dphId: string };
@@ -209,5 +209,30 @@ describe("queryCandidates paging", () => {
     const notUuid = Buffer.from("hello").toString("base64url");
     await expect(queryCandidates(db, {}, { cursor: notUuid, limit: 5 })).rejects.toBeInstanceOf(InvalidCursorError);
     await expect(queryCandidates(db, {}, { cursor: "", limit: 5 })).resolves.toBeDefined();
+  });
+});
+
+describe("getCandidateById", () => {
+  it("returns the establishment with all inspections newest first", async () => {
+    const r = await getCandidateById(db, ids["alpharetta"]!);
+    expect(r?.establishment.dphId).toBe("alpharetta");
+    expect(r?.inspections.map((i) => i.inspectedOn)).toEqual(["2025-06-01", "2024-01-10", "2023-03-05"]);
+  });
+
+  it("returns null for unknown ids, malformed ids, and non-candidates", async () => {
+    expect(await getCandidateById(db, "00000000-0000-4000-8000-000000000000")).toBeNull();
+    expect(await getCandidateById(db, "not-a-uuid")).toBeNull();
+    expect(await getCandidateById(db, ids["atlanta"]!)).toBeNull(); // null area
+    expect(await getCandidateById(db, ids["no-coords"]!)).toBeNull();
+    expect(await getCandidateById(db, ids["half-coords"]!)).toBeNull();
+  });
+});
+
+describe("encodeCursor", () => {
+  it("round-trips with queryCandidates", async () => {
+    const page = await queryCandidates(db, {}, { limit: 1 });
+    const first = page.rows[0]!.establishment.id;
+    const second = await queryCandidates(db, {}, { limit: 1, cursor: encodeCursor(first) });
+    expect(second.rows[0]!.establishment.id > first).toBe(true);
   });
 });

@@ -31,7 +31,7 @@ export interface CandidatePage {
   nextCursor: string | null;
 }
 
-function encodeCursor(id: string): string {
+export function encodeCursor(id: string): string {
   return Buffer.from(id, "utf8").toString("base64url");
 }
 
@@ -44,6 +44,71 @@ function decodeCursor(cursor: string): string {
 function clampLimit(limit: number): number {
   if (!Number.isFinite(limit)) return 1;
   return Math.min(MAX_LIMIT, Math.max(1, Math.floor(limit)));
+}
+
+type EstRow = typeof establishment.$inferSelect;
+
+async function loadRows(db: Db, pageRows: EstRow[]): Promise<CandidateRow[]> {
+  const insp = await db
+    .select({
+      establishmentId: inspection.establishmentId,
+      id: inspection.id,
+      inspectedOn: inspection.inspectedOn,
+      score: inspection.score,
+    })
+    .from(inspection)
+    .where(
+      inArray(
+        inspection.establishmentId,
+        pageRows.map((r) => r.id),
+      ),
+    )
+    .orderBy(desc(inspection.inspectedOn), desc(inspection.score));
+
+  const byEst = new Map<string, Inspection[]>();
+  for (const i of insp) {
+    const list = byEst.get(i.establishmentId) ?? [];
+    list.push({ id: i.id, inspectedOn: i.inspectedOn, score: i.score });
+    byEst.set(i.establishmentId, list);
+  }
+
+  return pageRows.map((r) => ({
+    establishment: {
+      id: r.id,
+      dphId: r.dphId,
+      name: r.name,
+      address: r.address,
+      city: r.city,
+      county: r.county,
+      area: r.area as Area | null,
+      lat: r.lat as number, // non-null: callers only pass rows that passed the candidate conditions
+      lng: r.lng as number,
+      googlePlaceId: r.googlePlaceId,
+      yelpId: r.yelpId,
+      matchConfidence: r.matchConfidence,
+      coordsRefreshedAt: r.coordsRefreshedAt ? r.coordsRefreshedAt.toISOString() : null,
+    },
+    inspections: byEst.get(r.id) ?? [],
+  }));
+}
+
+/** One candidate by id with ALL stored inspections (newest first); null if unknown, malformed, or not a candidate. */
+export async function getCandidateById(db: Db, id: string): Promise<CandidateRow | null> {
+  if (!UUID_RE.test(id)) return null;
+  const [row] = await db
+    .select()
+    .from(establishment)
+    .where(
+      and(
+        eq(establishment.id, id.toLowerCase()),
+        isNotNull(establishment.area),
+        isNotNull(establishment.lat),
+        isNotNull(establishment.lng),
+      ),
+    )
+    .limit(1);
+  if (!row) return null;
+  return (await loadRows(db, [row]))[0] ?? null;
 }
 
 export async function queryCandidates(
@@ -95,47 +160,7 @@ export async function queryCandidates(
   const pageRows = hasMore ? found.slice(0, limit) : found;
   if (pageRows.length === 0) return { rows: [], nextCursor: null };
 
-  const insp = await db
-    .select({
-      establishmentId: inspection.establishmentId,
-      id: inspection.id,
-      inspectedOn: inspection.inspectedOn,
-      score: inspection.score,
-    })
-    .from(inspection)
-    .where(
-      inArray(
-        inspection.establishmentId,
-        pageRows.map((r) => r.id),
-      ),
-    )
-    .orderBy(desc(inspection.inspectedOn), desc(inspection.score));
-
-  const byEst = new Map<string, Inspection[]>();
-  for (const i of insp) {
-    const list = byEst.get(i.establishmentId) ?? [];
-    list.push({ id: i.id, inspectedOn: i.inspectedOn, score: i.score });
-    byEst.set(i.establishmentId, list);
-  }
-
-  const rows = pageRows.map((r) => ({
-    establishment: {
-      id: r.id,
-      dphId: r.dphId,
-      name: r.name,
-      address: r.address,
-      city: r.city,
-      county: r.county,
-      area: r.area as Area | null,
-      lat: r.lat as number, // non-null: guaranteed by the isNotNull filters above
-      lng: r.lng as number,
-      googlePlaceId: r.googlePlaceId,
-      yelpId: r.yelpId,
-      matchConfidence: r.matchConfidence,
-      coordsRefreshedAt: r.coordsRefreshedAt ? r.coordsRefreshedAt.toISOString() : null,
-    },
-    inspections: byEst.get(r.id) ?? [],
-  }));
+  const rows = await loadRows(db, pageRows);
 
   return { rows, nextCursor: hasMore ? encodeCursor(pageRows[pageRows.length - 1]!.id) : null };
 }
