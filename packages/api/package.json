@@ -20,5 +20,9 @@
   "devDependencies": {
     "@types/node": "^26.6.6",
     "drizzle-orm": "^0.45.4"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./e2e-support": "./src/e2e-support.ts"
   }
 }

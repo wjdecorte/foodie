@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { handle } from "hono/vercel";
 import { createApp, createMemoryBudget, createMemoryCache, safeMessage } from "@askkevin/api";
 import { createDb } from "@askkevin/db";
+import { selectE2eFakeGoogle } from "@askkevin/api/e2e-support";
 import { createGoogle } from "@askkevin/providers";
 
 // Route segment config (dynamic/runtime) is rejected under cacheComponents; handlers that read the
@@ -22,9 +23,10 @@ function build(): (req: Request) => Response | Promise<Response> {
   const key = process.env.GOOGLE_PLACES_API_KEY;
   budget ??= createMemoryBudget({ daily: { google: dailyBudget() } });
   const { db } = createDb(url);
-  const app = new Hono()
-    .basePath("/api")
-    .route("/", createApp({ db, google: key ? createGoogle({ apiKey: key }) : null, cache, budget }));
+  // E2E only: a deterministic fake Google, active solely when NODE_ENV !== "production" AND
+  // ASK_KEVIN_E2E_FAKE_GOOGLE === "1" (guard enforced inside selectE2eFakeGoogle; null otherwise).
+  const google = selectE2eFakeGoogle() ?? (key ? createGoogle({ apiKey: key }) : null);
+  const app = new Hono().basePath("/api").route("/", createApp({ db, google, cache, budget }));
   return handle(app);
 }
 

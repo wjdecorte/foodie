@@ -8,7 +8,7 @@ export const POSTGIS_IMAGE =
   (process.arch === "arm64" ? "imresamu/postgis:17-3.5-bookworm" : "postgis/postgis:17-3.5");
 
 /** Starts a throwaway PostGIS container, applies migrations, returns a Drizzle db. */
-export async function createTestDb(): Promise<{ db: Db; close(): Promise<void> }> {
+export async function createTestDb(): Promise<{ db: Db; url: string; close(): Promise<void> }> {
   let container;
   try {
     container = await new PostgreSqlContainer(POSTGIS_IMAGE).start();
@@ -19,7 +19,8 @@ export async function createTestDb(): Promise<{ db: Db; close(): Promise<void> }
       }`,
     );
   }
-  const { db, close: closeDb } = createDb(container.getConnectionUri());
+  const url = container.getConnectionUri();
+  const { db, close: closeDb } = createDb(url);
   try {
     await migrate(db);
   } catch (err) {
@@ -29,6 +30,8 @@ export async function createTestDb(): Promise<{ db: Db; close(): Promise<void> }
   }
   return {
     db,
+    /** Connection string, for pointing another process (e.g. the e2e web server) at the same database. */
+    url,
     async close() {
       await closeDb();
       await container.stop();
