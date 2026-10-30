@@ -25,4 +25,13 @@ describe("memory budget", () => {
     const b = createMemoryBudget({ daily: { google: 1 } });
     expect(b.tryConsume("google", 1)).toBe(true);
   });
+
+  it("rejects invalid amounts without corrupting state", () => {
+    const b = createMemoryBudget({ daily: { google: 5 }, now: () => new Date("2026-10-29T10:00:00Z") });
+    expect(b.tryConsume("google", 2)).toBe(true);
+    for (const bad of [Number.NaN, -1, 1.5, Infinity]) expect(b.tryConsume("google", bad)).toBe(false);
+    expect(b.remaining("google")).toBe(3);
+    expect(b.tryConsume("google", 0)).toBe(true);
+    expect(b.remaining("google")).toBe(3);
+  });
 });

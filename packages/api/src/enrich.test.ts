@@ -112,7 +112,7 @@ describe("enrich", () => {
 
   it("does not mutate deep-frozen inputs", async () => {
     const g = fakeGoogle();
-    const input = deepFreeze(rows(3));
+    const input: readonly ReturnType<typeof row>[] = deepFreeze(rows(3));
     const out = await enrich(input, deps(g.provider));
     expect(out).toHaveLength(3);
   });
@@ -137,7 +137,8 @@ describe("enrich", () => {
     await enrich(rows(45), deps(g.provider));
     const sizes = g.fetchMany.mock.calls.map((c) => c[0].length);
     expect(sizes).toEqual([20, 20, 5]);
-    expect(g.fetchMany.mock.calls[2]![0]).toEqual(["p40", "p41", "p42", "p43", "p44"]);
+    const ids = (a: number, b: number) => Array.from({ length: b - a }, (_, i) => `p${a + i}`);
+    expect(g.fetchMany.mock.calls.map((c) => c[0])).toEqual([ids(0, 20), ids(20, 40), ids(40, 45)]);
   });
 
   it("passes the AbortSignal through", async () => {
@@ -183,6 +184,32 @@ describe("enrich", () => {
       await enrich(rows(1), d);
       expect(g.fetchMany).toHaveBeenCalledTimes(2);
       expect(UNAVAILABLE_CACHE_TTL_MS).toBeLessThanOrEqual(5 * 60 * 1000);
+    });
+
+    it("does not cache thrown errors or budget denials", async () => {
+      const g = fakeGoogle(() => {
+        throw new Error("x");
+      });
+      const cache = createMemoryCache({ now: () => 0 });
+      await enrich(rows(1), deps(g.provider, { cache }));
+      await enrich(rows(1), deps(g.provider, { cache }));
+      expect(g.fetchMany).toHaveBeenCalledTimes(2);
+      const g2 = fakeGoogle();
+      const cache2 = createMemoryCache({ now: () => 0 });
+      await enrich(rows(1), deps(g2.provider, { cache: cache2, budget: createMemoryBudget({ daily: { google: 0 } }) }));
+      await enrich(rows(1), deps(g2.provider, { cache: cache2 }));
+      expect(g2.fetchMany).toHaveBeenCalledTimes(1);
+    });
+
+    it("returns copies so mutating results does not alter the cache", async () => {
+      const g = fakeGoogle((ids) => new Map(ids.map((id) => [id, { ...okInfo(id), cuisines: ["thai"] }] as const)));
+      const d = deps(g.provider);
+      const [first] = await enrich(rows(1), d);
+      first!.google!.cuisines.push("junk");
+      first!.google!.rating = 1;
+      const [second] = await enrich(rows(1), d);
+      expect(second!.google!.cuisines).toEqual(["thai"]);
+      expect(second!.google!.rating).toBe(4.5);
     });
 
     it("does not cache failures or missing ids", async () => {
@@ -236,6 +263,62 @@ describe("enrich", () => {
       const out = await enrich(rows(2), deps(g.provider));
       expect(out[0]!.google).toEqual(okInfo("p0"));
       expect(out[1]!.google).toEqual(UNAVAILABLE);
+    });
+
+    it("a throwing onError does not reject and still marks the chunk unavailable", async () => {
+      const g = fakeGoogle((_ids, call) => {
+        if (call === 1) throw new Error("x");
+        return new Map(_ids.map((id) => [id, okInfo(id)] as const));
+      });
+      const out = await enrich(rows(25), {
+        ...deps(g.provider),
+        onError: () => {
+          throw new Error("hook");
+        },
+      });
+      expect(out[0]!.google).toEqual(UNAVAILABLE);
+      expect(out[24]!.google).toEqual(okInfo("p24"));
+    });
+
+    it("a quota error with a throwing onError still stops later chunks", async () => {
+      const g = fakeGoogle(() => {
+        throw new ProviderQuotaError("q", 429);
+      });
+      const out = await enrich(rows(45), {
+        ...deps(g.provider),
+        onError: () => {
+          throw new Error("hook");
+        },
+      });
+      expect(g.fetchMany).toHaveBeenCalledTimes(1);
+      expect(out.every((v) => v.google!.status === "unavailable")).toBe(true);
+    });
+
+    it("an already-aborted signal makes no calls and consumes no budget", async () => {
+      const g = fakeGoogle();
+      const budget = createMemoryBudget({ daily: { google: 100 } });
+      const ac = new AbortController();
+      ac.abort();
+      const signal = ac.signal as unknown as NonNullable<EnrichDeps["signal"]>;
+      const out = await enrich(rows(30), { ...deps(g.provider, { budget }), signal });
+      expect(g.fetchMany).not.toHaveBeenCalled();
+      expect(budget.remaining("google")).toBe(100);
+      expect(out.every((v) => v.google!.status === "unavailable")).toBe(true);
+    });
+
+    it("abort between chunks stops the remaining chunks", async () => {
+      const ac = new AbortController();
+      const signal = ac.signal as unknown as NonNullable<EnrichDeps["signal"]>;
+      const g = fakeGoogle((ids) => {
+        ac.abort();
+        return new Map(ids.map((id) => [id, okInfo(id)] as const));
+      });
+      const budget = createMemoryBudget({ daily: { google: 100 } });
+      const out = await enrich(rows(45), { ...deps(g.provider, { budget }), signal });
+      expect(g.fetchMany).toHaveBeenCalledTimes(1);
+      expect(budget.remaining("google")).toBe(80);
+      expect(out[0]!.google!.status).toBe("ok");
+      expect(out[20]!.google).toEqual(UNAVAILABLE);
     });
 
     it("default onError is a no-op and never rethrows", async () => {

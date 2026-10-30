@@ -33,6 +33,7 @@ export function createMemoryBudget(opts: MemoryBudgetOptions): Budget {
     },
     tryConsume(provider, n) {
       roll();
+      if (!Number.isInteger(n) || n < 0) return false;
       if (n > opts.daily[provider] - used[provider]) return false;
       used[provider] += n;
       return true;

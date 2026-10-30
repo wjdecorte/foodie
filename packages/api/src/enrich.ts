@@ -41,9 +41,10 @@ function unavailable(): RatingInfo {
 /**
  * Adds health summaries and Google ratings to candidate rows. Order-preserving, does not
  * mutate its inputs, and never throws for provider failures (affected ratings become
- * "unavailable"). Yelp is not used in v1, so `yelp` is always null.
+ * "unavailable"). Known limitation: concurrent calls with the same uncached ids each fetch
+ * (cache stampede); sharing in-flight promises is deferred, acceptable for v1. Yelp is not used in v1, so `yelp` is always null.
  */
-export async function enrich(rows: EnrichRow[], deps: EnrichDeps): Promise<RestaurantView[]> {
+export async function enrich(rows: readonly EnrichRow[], deps: EnrichDeps): Promise<RestaurantView[]> {
   const { google, cache, budget, signal } = deps;
   const onError = deps.onError ?? (() => undefined);
   const now = deps.now ?? new Date();
@@ -64,7 +65,7 @@ export async function enrich(rows: EnrichRow[], deps: EnrichDeps): Promise<Resta
   let quotaHit = false;
   for (let i = 0; i < toFetch.length; i += CHUNK_SIZE) {
     const chunk = toFetch.slice(i, i + CHUNK_SIZE);
-    if (quotaHit || !budget.tryConsume("google", chunk.length)) {
+    if (quotaHit || signal?.aborted || !budget.tryConsume("google", chunk.length)) {
       for (const id of chunk) resolved.set(id, unavailable());
       continue;
     }
@@ -84,9 +85,13 @@ export async function enrich(rows: EnrichRow[], deps: EnrichDeps): Promise<Resta
         }
       }
     } catch (err) {
-      onError(err);
       if (err instanceof ProviderQuotaError) quotaHit = true;
       for (const id of chunk) resolved.set(id, unavailable());
+      try {
+        onError(err);
+      } catch {
+        /* a throwing hook must not break enrichment */
+      }
     }
   }
 
