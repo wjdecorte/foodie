@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { SEED, gradeOf, namesWhere, priceOf } from "./seed-data";
+import { installFakeGoogleMaps } from "./fake-google-maps";
 import { expect, test } from "./fixtures";
 
 const italian2A = namesWhere((r) => r.cuisine === "italian" && priceOf(r) === 2 && gradeOf(r) === "A");
@@ -353,6 +354,7 @@ test.describe("near me", () => {
       geolocation: { latitude: 34.07543, longitude: -84.29412 },
       baseURL: process.env["E2E_BASE_URL"],
     });
+    await installFakeGoogleMaps(context); // the map pane would otherwise try the real Google network
     const page = await context.newPage();
     const apiUrls: string[] = [];
     page.on("request", (req) => {
@@ -398,6 +400,7 @@ test.describe("near me", () => {
       geolocation: { latitude: 34.07543, longitude: -84.29412 },
       baseURL: process.env["E2E_BASE_URL"],
     });
+    await installFakeGoogleMaps(context); // the map pane would otherwise try the real Google network
     const page = await context.newPage();
     const logs: string[] = [];
     page.on("console", (m) => logs.push(m.text()));
@@ -435,6 +438,7 @@ test.describe("near me", () => {
 
   test("a denied or unavailable location shows a message and leaves the filter off", async ({ browser }) => {
     const context = await browser.newContext({ baseURL: process.env["E2E_BASE_URL"] }); // no geolocation permission
+    await installFakeGoogleMaps(context); // the map pane would otherwise try the real Google network
     const page = await context.newPage();
     await page.goto("/");
     await expect(rows(page)).toHaveCount(20);
@@ -447,6 +451,7 @@ test.describe("near me", () => {
 
   test("a shared link with nearme=5 asks for permission again", async ({ browser }) => {
     const context = await browser.newContext({ baseURL: process.env["E2E_BASE_URL"] });
+    await installFakeGoogleMaps(context); // the map pane would otherwise try the real Google network
     const page = await context.newPage();
     await page.goto("/?nearme=5");
     await expect(page.getByRole("button", { name: "Near me" })).toHaveAttribute("aria-pressed", "false");

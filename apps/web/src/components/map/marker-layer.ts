@@ -1,0 +1,79 @@
+import { markerAccessibleName, markerRampTier, markerRatingText, type MarkerData } from "@/lib/map";
+
+/*
+ * The set of exit-style markers on one map, kept in step with the listed restaurants by id:
+ * markers are added, updated in place and removed, never rebuilt wholesale (no flicker, no leaks).
+ * Marker content is a real <button> (keyboard focusable, Enter/Space click natively) styled by
+ * `.ak-pin` in globals.css. It carries the Google rating and nothing else.
+ */
+
+const CHECK_SVG =
+  '<svg data-check viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+
+interface Entry {
+  marker: google.maps.marker.AdvancedMarkerElement;
+  el: HTMLButtonElement;
+  data: MarkerData;
+  selected: boolean;
+  onClick: () => void;
+}
+
+function paint(el: HTMLButtonElement, data: MarkerData, selected: boolean): void {
+  el.dataset["tier"] = String(markerRampTier(data.rating));
+  el.setAttribute("aria-label", markerAccessibleName(data.name, data.rating));
+  if (selected) el.setAttribute("aria-current", "true");
+  else el.removeAttribute("aria-current");
+  // Selected is a shape cue (check) as well as the yellow keylined fill.
+  el.innerHTML = `<span class="ak-pin-face">${selected ? CHECK_SVG : ""}<span class="ak-pin-num"></span></span>`;
+  el.querySelector(".ak-pin-num")!.textContent = markerRatingText(data.rating);
+}
+
+export class MarkerLayer {
+  private entries = new Map<string, Entry>();
+
+  constructor(
+    private readonly Marker: typeof google.maps.marker.AdvancedMarkerElement,
+    private readonly map: google.maps.Map,
+    private readonly onToggle: (id: string) => void,
+  ) {}
+
+  sync(items: readonly MarkerData[], selectedId: string | null): void {
+    const wanted = new Set(items.map((i) => i.id));
+    for (const [id, e] of this.entries) {
+      if (!wanted.has(id)) this.remove(id, e);
+    }
+    for (const data of items) {
+      const selected = data.id === selectedId;
+      const zIndex = selected ? 1000 : markerRampTier(data.rating) + 1;
+      const existing = this.entries.get(data.id);
+      if (!existing) {
+        const el = document.createElement("button");
+        el.type = "button";
+        el.className = "ak-pin";
+        paint(el, data, selected);
+        const onClick = () => this.onToggle(data.id);
+        el.addEventListener("click", onClick);
+        const marker = new this.Marker({ map: this.map, position: { lat: data.lat, lng: data.lng }, content: el, zIndex });
+        this.entries.set(data.id, { marker, el, data, selected, onClick });
+        continue;
+      }
+      if (existing.data.lat !== data.lat || existing.data.lng !== data.lng) existing.marker.position = { lat: data.lat, lng: data.lng };
+      if (existing.data.rating !== data.rating || existing.data.name !== data.name || existing.selected !== selected) {
+        paint(existing.el, data, selected); // the button itself stays, so keyboard focus is kept
+      }
+      existing.marker.zIndex = zIndex;
+      existing.data = data;
+      existing.selected = selected;
+    }
+  }
+
+  private remove(id: string, e: Entry): void {
+    e.el.removeEventListener("click", e.onClick);
+    e.marker.map = null;
+    this.entries.delete(id);
+  }
+
+  dispose(): void {
+    for (const [id, e] of [...this.entries]) this.remove(id, e);
+  }
+}

@@ -40,6 +40,8 @@ export function ResultList({
   onLoadMore,
   onClearFilter,
   onClearAll,
+  selectedId,
+  onShowOnMap,
 }: {
   data: RestaurantsState;
   browse: BrowseState;
@@ -51,6 +53,8 @@ export function ResultList({
   onLoadMore: () => void;
   onClearFilter: (label: FilterLabel) => void;
   onClearAll: () => void;
+  selectedId: string | null;
+  onShowOnMap: (id: string) => void;
 }) {
   const active = activeFilterLabels(browse);
   return (
@@ -130,7 +134,7 @@ export function ResultList({
         <>
           <ul aria-label="Restaurants" className="flex flex-col gap-3">
             {data.items.map((v) => (
-              <RestaurantRow key={v.establishment.id} view={v} origin={origin} />
+              <RestaurantRow key={v.establishment.id} view={v} origin={origin} selected={v.establishment.id === selectedId} onShowOnMap={onShowOnMap} />
             ))}
           </ul>
           {data.moreFailed && (

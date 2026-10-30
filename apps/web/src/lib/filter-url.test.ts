@@ -6,7 +6,9 @@ import {
   apiQueryString,
   browseQueryString,
   browseStateFromSearchParams,
+  applyMapArea,
   clearFilter,
+  clearMapArea,
   nextPriceRange,
   toggleCuisine,
   filtersToSearchParams,
@@ -288,5 +290,28 @@ describe("nextPriceRange", () => {
   it("treats a half-open range as min=max", () => {
     expect(nextPriceRange({ priceMin: 2 }, 3)).toEqual({ priceMin: 2, priceMax: 3 });
     expect(nextPriceRange({ priceMax: 3 }, 1)).toEqual({ priceMin: 1, priceMax: 3 });
+  });
+});
+
+describe("map area (bounds)", () => {
+  const box = { n: 34.1, s: 33.9, e: -84.1, w: -84.5 };
+  it("applyMapArea sets bounds and drops the filters that would conflict with it", () => {
+    const state = {
+      filters: { areas: ["cobb" as const], city: "Marietta", cuisines: ["thai"], minGoogle: 4 },
+      sort: "rating" as const,
+      nearMe: { radiusMi: 5 },
+    };
+    const next = applyMapArea(state, box);
+    expect(next.filters).toEqual({ cuisines: ["thai"], minGoogle: 4, bounds: box });
+    expect(next.nearMe).toBeNull();
+    expect(next.sort).toBe("rating");
+  });
+  it("produces the canonical n,s,e,w query and never any other coordinate", () => {
+    const qs = browseQueryString(applyMapArea({ filters: {}, sort: "best", nearMe: null }, box));
+    expect(qs).toBe("bounds=34.1%2C33.9%2C-84.1%2C-84.5");
+  });
+  it("clearMapArea removes only the bounds", () => {
+    const next = clearMapArea({ filters: { bounds: box, cuisines: ["thai"] }, sort: "best", nearMe: null });
+    expect(next.filters).toEqual({ cuisines: ["thai"] });
   });
 });

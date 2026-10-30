@@ -20,6 +20,7 @@ export function RowSkeleton() {
         <div className="ak-skel h-4 w-12" />
         <div className="ak-skel mt-2 h-6 w-20" />
       </div>
+      <div className="min-h-11 md:min-h-9" />
     </li>
   );
 }

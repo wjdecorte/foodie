@@ -8,7 +8,12 @@ import { seedDatabase } from "./seed";
 /*
  * Starts everything the e2e suite needs, in one place:
  *   1. a throwaway PostGIS container (migrated) via @askkevin/db/testing, seeded with synthetic data;
- *   2. `next dev` on a free port with DATABASE_URL and ASK_KEVIN_E2E_FAKE_GOOGLE=1.
+ *   2. `next dev` on a free port with DATABASE_URL and ASK_KEVIN_E2E_FAKE_GOOGLE=1, and
+ *      NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=e2e-fake-key (a public, test-only value: the map code then
+ *      runs against the fake Maps script served by e2e/fake-google-maps.ts);
+ *   3. a second `next dev` (own distDir) WITHOUT the map key, for the "no key" spec. NEXT_PUBLIC_*
+ *      values are inlined at compile time, so a separate server is the simplest robust way to test
+ *      the keyless build without conditionals in production code.
  *
  * Why not Playwright's `webServer` option: Playwright starts webServer BEFORE globalSetup runs, so
  * DATABASE_URL (only known after the container starts) could not reach it. The server is therefore
@@ -48,50 +53,69 @@ async function waitFor(url: string, child: ChildProcess, timeoutMs: number): Pro
   throw new Error(`timed out waiting for ${url}: ${last}`);
 }
 
+const BASE_ENV = (dbUrl: string): NodeJS.ProcessEnv => ({
+  ...process.env,
+  NODE_ENV: "development",
+  DATABASE_URL: dbUrl,
+  ASK_KEVIN_E2E_FAKE_GOOGLE: "1",
+  ASK_KEVIN_E2E: "1", // e2e server only: hides the dev indicator (see next.config.ts)
+  GOOGLE_PLACES_API_KEY: "",
+  NEXT_TELEMETRY_DISABLED: "1",
+});
+
 export default async function globalSetup(): Promise<() => Promise<void>> {
   const testDb = await createTestDb();
-  let server: ChildProcess | undefined;
+  const servers: ChildProcess[] = [];
   const teardown = async (): Promise<void> => {
-    if (server?.pid && server.exitCode === null) {
-      try {
-        process.kill(-server.pid, "SIGTERM"); // whole process group (next dev spawns workers)
-      } catch {
-        /* already gone */
+    for (const server of servers) {
+      if (server.pid && server.exitCode === null) {
+        try {
+          process.kill(-server.pid, "SIGTERM"); // whole process group (next dev spawns workers)
+        } catch {
+          /* already gone */
+        }
+        await Promise.race([once(server, "exit"), new Promise((r) => setTimeout(r, 5000))]);
       }
-      await Promise.race([once(server, "exit"), new Promise((r) => setTimeout(r, 5000))]);
     }
     await testDb.close();
   };
-  try {
-    await seedDatabase(testDb.db);
+  const start = async (env: NodeJS.ProcessEnv): Promise<{ base: string; server: ChildProcess; log: () => string }> => {
     const port = await freePort();
-    server = spawn(path.join(WEB_ROOT, "node_modules/.bin/next"), ["dev", "--port", String(port), "--hostname", "127.0.0.1"], {
+    const server = spawn(path.join(WEB_ROOT, "node_modules/.bin/next"), ["dev", "--port", String(port), "--hostname", "127.0.0.1"], {
       cwd: WEB_ROOT,
       detached: true,
       stdio: ["ignore", "pipe", "pipe"],
-      env: {
-        ...process.env,
-        NODE_ENV: "development",
-        DATABASE_URL: testDb.url,
-        ASK_KEVIN_E2E_FAKE_GOOGLE: "1",
-        ASK_KEVIN_E2E: "1", // e2e server only: hides the dev indicator (see next.config.ts)
-        GOOGLE_PLACES_API_KEY: "",
-        NEXT_DIST_DIR: ".next-e2e", // separate from a developer's own `next dev` (.next)
-        NEXT_TELEMETRY_DISABLED: "1",
-      },
+      env,
     });
+    servers.push(server);
     let log = "";
     server.stdout?.on("data", (d) => (log += String(d)));
     server.stderr?.on("data", (d) => (log += String(d)));
-    const base = `http://127.0.0.1:${port}`;
+    return { base: `http://127.0.0.1:${port}`, server, log: () => log.slice(-4000) };
+  };
+  try {
+    await seedDatabase(testDb.db);
+    // Separate dist directories from a developer's own `next dev` (.next) and from each other.
+    const keyed = await start({
+      ...BASE_ENV(testDb.url),
+      NEXT_DIST_DIR: ".next-e2e",
+      NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: "e2e-fake-key",
+    });
+    const nokey = await start({
+      ...BASE_ENV(testDb.url),
+      NEXT_DIST_DIR: ".next-e2e-nokey",
+      NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: "",
+    });
     try {
       // Warm the page and the API (first request compiles the route).
-      await waitFor(`${base}/api/restaurants?limit=1`, server, 180_000);
-      await waitFor(`${base}/`, server, 180_000);
+      await waitFor(`${keyed.base}/api/restaurants?limit=1`, keyed.server, 180_000);
+      await waitFor(`${keyed.base}/`, keyed.server, 180_000);
+      await waitFor(`${nokey.base}/`, nokey.server, 180_000);
     } catch (err) {
-      throw new Error(`${err instanceof Error ? err.message : String(err)}\n--- next dev output ---\n${log.slice(-4000)}`);
+      throw new Error(`${err instanceof Error ? err.message : String(err)}\n--- next dev output ---\n${keyed.log()}\n${nokey.log()}`);
     }
-    process.env["E2E_BASE_URL"] = base;
+    process.env["E2E_BASE_URL"] = keyed.base;
+    process.env["E2E_BASE_URL_NOKEY"] = nokey.base;
     return teardown;
   } catch (err) {
     await teardown();

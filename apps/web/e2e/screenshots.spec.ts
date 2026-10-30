@@ -31,6 +31,21 @@ for (const v of views) {
       await page.getByRole("list", { name: "Restaurants" }).getByRole("listitem").first().waitFor();
       await page.screenshot({ path: `${dir}/${v.name}-${scheme}-no-inspection.png` });
 
+      // The map (fake Google Maps stub) with one restaurant selected, plus the selected row.
+      await page.goto("/");
+      await page.getByRole("list", { name: "Restaurants" }).getByRole("listitem").first().waitFor();
+      if (v.name.startsWith("phone")) await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Map" }).click();
+      const map = page.getByRole("region", { name: "Map" });
+      await map.getByRole("button", { name: /, Google rating / }).first().waitFor();
+      await map.getByRole("button", { name: /, Google rating / }).nth(4).dispatchEvent("click");
+      await page.waitForTimeout(1000);
+      await page.screenshot({ path: `${dir}/${v.name}-${scheme}-map.png` });
+      if (v.name.startsWith("phone")) {
+        await page.getByRole("group", { name: "View" }).getByRole("button", { name: "List" }).click();
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: `${dir}/${v.name}-${scheme}-map-selected-row.png` });
+      }
+
       if (v.name.startsWith("desktop")) {
         await page.goto("/?cuisines=italian&priceMin=2&priceMax=3&minGrade=A");
         await page.getByRole("list", { name: "Restaurants" }).getByRole("listitem").first().waitFor();

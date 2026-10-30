@@ -247,6 +247,148 @@
     pointer-events: none;
   }
 
+
+  /* Solid blue service-panel button over the map (Search this area). Ring drawn inside: .f-fill. */
+  .ak-btn-panel {
+    background: var(--ak-color-panel);
+    color: var(--ak-color-on-panel);
+    border-color: var(--ak-color-panel-keyline);
+    box-shadow: var(--ak-shadow-md);
+  }
+  .ak-btn-panel:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--ak-color-panel) 86%, #000);
+  }
+  .ak-btn-panel:active:not(:disabled) {
+    background: color-mix(in srgb, var(--ak-color-panel) 72%, #000);
+  }
+
+  /* Selected cue (same on the row and on the map marker): reflective-yellow fill, keyline, check. */
+  .ak-row[aria-current="true"]::before {
+    border: var(--ak-border-keyline) solid var(--ak-color-selection);
+  }
+  .ak-sel-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ak-space-1);
+    padding: 0 var(--ak-space-2);
+    min-height: 1.75rem;
+    border: var(--ak-border-keyline) solid var(--ak-color-panel-keyline);
+    border-radius: var(--ak-radius-sm);
+    background: var(--ak-color-selection);
+    color: var(--ak-color-on-selection);
+    font-size: var(--ak-text-sm-size);
+    font-weight: var(--ak-weight-bold);
+  }
+
+  /* Map markers: small exit service panels carrying the Google rating ------------------------- */
+  .ak-pin {
+    --pin-h: 1.75rem;
+    --pin-fs: 0.8125rem;
+    position: relative;
+    display: inline-flex;
+    margin: 0 0 7px;
+    padding: 0;
+    height: var(--pin-h);
+    min-width: calc(var(--pin-h) + 0.75rem);
+    border: 0;
+    border-radius: var(--ak-radius-sm);
+    background: transparent;
+    color: var(--ak-color-on-panel);
+    font-family: inherit;
+    font-size: var(--pin-fs);
+    font-weight: var(--ak-weight-bold);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    cursor: pointer;
+    pointer-events: auto; /* the map may mark non-clickable marker content as inert */
+  }
+  .ak-pin[data-tier="2"] { --pin-h: 2rem; --pin-fs: 0.875rem; }
+  .ak-pin[data-tier="3"] { --pin-h: 2.25rem; --pin-fs: 0.9375rem; }
+  .ak-pin[data-tier="4"] { --pin-h: 2.5rem; --pin-fs: 1rem; }
+  .ak-pin[data-tier="0"] { --pin-h: 1.5rem; }
+  .ak-pin-face {
+    position: relative;
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    padding: 0 0.5rem;
+    border-radius: var(--ak-radius-sm);
+    background: var(--ak-color-panel);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+  }
+  /* The thin inset white keyline of an exit service panel. */
+  .ak-pin-face::before {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    border: 1px solid var(--ak-color-panel-keyline);
+    border-radius: 2px;
+    pointer-events: none;
+  }
+  /* The pointer under the panel: this is the map position. */
+  .ak-pin::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    margin-left: -6px;
+    border: 6px solid transparent;
+    border-top-color: var(--ak-color-panel);
+    border-bottom-width: 0;
+  }
+  .ak-pin[data-tier="0"] .ak-pin-face {
+    background: var(--ak-color-surface-raised);
+    color: var(--ak-color-ink);
+    border: var(--ak-border-keyline) dashed var(--ak-color-panel);
+  }
+  .ak-pin[data-tier="0"] .ak-pin-face::before {
+    display: none;
+  }
+  .ak-pin[data-tier="0"]::after {
+    border-top-color: var(--ak-color-panel);
+  }
+  .ak-pin[aria-current="true"] .ak-pin-face {
+    background: var(--ak-color-selection);
+    color: var(--ak-color-on-selection);
+    border: var(--ak-border-keyline) solid var(--ak-color-border-strong);
+  }
+  .ak-pin[aria-current="true"] .ak-pin-face::before {
+    display: none;
+  }
+  .ak-pin[aria-current="true"]::after {
+    border-top-color: var(--ak-color-border-strong);
+  }
+  .ak-pin:hover .ak-pin-face {
+    background: color-mix(in srgb, var(--ak-color-panel) 82%, #000);
+  }
+  .ak-pin[aria-current="true"]:hover .ak-pin-face {
+    background: color-mix(in srgb, var(--ak-color-selection) 88%, #fff);
+  }
+  .ak-pin[data-tier="0"]:hover .ak-pin-face {
+    background: var(--ak-color-surface-sunken);
+  }
+  .ak-pin:active .ak-pin-face {
+    background: color-mix(in srgb, var(--ak-color-panel) 68%, #000);
+  }
+  /* focusRingOnSign (white) with a dark halo either side so it reads on any map tile. */
+  .ak-pin:focus-visible {
+    outline: 3px solid var(--ak-color-focus-ring-on-sign);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 7px rgb(0 0 0 / 0.6);
+  }
+  .ak-pin svg {
+    width: 1em;
+    height: 1em;
+    flex: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .ak-pin-face {
+      transition: background-color var(--ak-duration-fast) var(--ak-ease-out);
+    }
+  }
+
   /* Loading skeleton ----------------------------------------------------------------------- */
   .ak-skel {
     background: var(--ak-color-skeleton-base);

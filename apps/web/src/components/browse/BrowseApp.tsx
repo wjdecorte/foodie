@@ -1,16 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { APP_NAME } from "@askkevin/core";
-import { activeFilterLabels, apiQueryString, clearFilter, type BrowseState } from "@/lib/filter-url";
+import { activeFilterLabels, apiQueryString, applyMapArea, clearFilter, clearMapArea, type BrowseState } from "@/lib/filter-url";
+import { INITIAL_SELECTION, selectedIdIn, selectionReducer } from "@/lib/selection";
 import { useBrowseState, useHydrated } from "@/hooks/use-browse-state";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useNearMe } from "@/hooks/use-near-me";
 import { useRestaurants } from "@/hooks/use-restaurants";
-import { SlidersIcon } from "@/components/icons";
+import { CloseIcon, ListIcon, MapPinIcon, SlidersIcon } from "@/components/icons";
+import { MapView } from "@/components/map/MapView";
 import { AreaTabs, areaTabId } from "./AreaTabs";
 import { FilterControls } from "./FilterControls";
 import { FiltersSheet } from "./FiltersSheet";
-import { MapPlaceholder } from "./MapPlaceholder";
 import { ResultList } from "./ResultList";
 
 const DEFAULT_RADIUS_MI = 5;
@@ -21,6 +23,10 @@ export function BrowseApp() {
   const hydrated = useHydrated();
   const near = useNearMe();
   const [sheetOpen, setSheetOpen] = useState(false);
+  // Which pane shows below md (from md up both are always on screen).
+  const [tab, setTab] = useState<"list" | "map">("list");
+  const isWide = useMediaQuery("(min-width: 64rem)");
+  const [selection, dispatch] = useReducer(selectionReducer, INITIAL_SELECTION);
 
   // Turning Near me off by any route also forgets the stored position.
   const { clear: forgetPosition } = near;
@@ -72,6 +78,39 @@ export function BrowseApp() {
   const selectedArea = !areas || areas.length === 0 ? "all" : areas.length === 1 ? areas[0]! : null;
 
   const items = data.status === "ready" ? data.items : [];
+  const selectedId = selectedIdIn(
+    selection,
+    items.map((v) => v.establishment.id),
+  );
+  const listVisible = isWide || tab === "list";
+  const mapVisible = isWide || tab === "map";
+
+  // Selecting from the map brings the row into view (nearest edge, no jump when it already is).
+  useEffect(() => {
+    if (!selectedId || !listVisible) return;
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    document.getElementById(`row-${selectedId}`)?.scrollIntoView({ block: "nearest", behavior });
+  }, [selectedId, listVisible]);
+
+  // Escape clears the selection, unless it is closing something else first (popover, dialog, disclosure).
+  useEffect(() => {
+    if (!selectedId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (document.querySelector(":popover-open, dialog[open], details[open]")) return;
+      dispatch({ type: "clear" });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedId]);
+
+  const showOnMap = useCallback(
+    (id: string) => {
+      dispatch({ type: "show", id });
+      if (!isWide) setTab("map");
+    },
+    [isWide],
+  );
   const first = items[0]?.establishment;
   const last = items[items.length - 1]?.establishment;
   const span =
@@ -98,7 +137,12 @@ export function BrowseApp() {
               idPrefix="header"
               controls={RESULTS_ID}
               areas={areas}
-              onSelect={(a) => updateState((s) => ({ ...s, filters: { ...s.filters, ...(a ? { areas: [a] } : { areas: undefined }) } }))}
+              onSelect={(a) =>
+                updateState((s) => {
+                  const next = { ...s, filters: { ...s.filters, ...(a ? { areas: [a] } : { areas: undefined }) } };
+                  return a ? clearMapArea(next) : next; // an Area replaces the map area
+                })
+              }
             />
           </div>
           <button
@@ -139,14 +183,39 @@ export function BrowseApp() {
         </FiltersSheet>
       )}
 
-      <main className="grid min-h-0 flex-1 md:grid-cols-[minmax(24rem,36rem)_1fr]">
+      {state.filters.bounds && (
+        <div className="flex items-center gap-3 px-4 py-2 md:px-6">
+          <button
+            type="button"
+            className="ak-btn ak-btn-page f-page text-sm"
+            aria-label="Map area, remove"
+            onClick={() => updateState(clearMapArea)}
+          >
+            Map area
+            <CloseIcon className="size-4" />
+          </button>
+          <span className="text-sm text-ink-muted">Showing only restaurants inside the map area.</span>
+        </div>
+      )}
+
+      <main className="flex min-h-0 flex-1 flex-col md:grid md:grid-cols-[minmax(24rem,36rem)_1fr]">
+        <div role="group" aria-label="View" className="flex gap-2 border-b-2 border-panel-keyline bg-panel p-2 text-on-panel md:hidden">
+          <button type="button" aria-pressed={tab === "list"} className="ak-btn ak-btn-sign f-sign flex-1" onClick={() => setTab("list")}>
+            <ListIcon className="size-5" />
+            List
+          </button>
+          <button type="button" aria-pressed={tab === "map"} className="ak-btn ak-btn-sign f-sign flex-1" onClick={() => setTab("map")}>
+            <MapPinIcon className="size-5" />
+            Map
+          </button>
+        </div>
         <div
           id={RESULTS_ID}
           role="tabpanel"
           tabIndex={0}
           aria-label={selectedArea ? undefined : "Restaurants"}
           aria-labelledby={selectedArea ? areaTabId("header", selectedArea) : undefined}
-          className="f-inset min-h-0 p-4 md:overflow-y-auto md:p-6"
+          className={`f-inset min-h-0 p-4 md:overflow-y-auto md:p-6 ${tab === "map" ? "hidden md:block" : ""}`}
         >
           <ResultList
             data={data}
@@ -157,9 +226,22 @@ export function BrowseApp() {
             onLoadMore={loadMore}
             onClearFilter={(label) => updateState((s) => clearFilter(s, label))}
             onClearAll={() => updateState((s) => ({ ...s, filters: {}, nearMe: null }))}
+            selectedId={selectedId}
+            onShowOnMap={showOnMap}
           />
         </div>
-        <MapPlaceholder />
+        <MapView
+          items={items}
+          ready={data.status === "ready"}
+          queryKey={query}
+          boundsActive={state.filters.bounds !== undefined}
+          visible={mapVisible}
+          selectedId={selectedId}
+          panToken={selection.pan}
+          onToggle={(id) => dispatch({ type: "toggle", id })}
+          onSearchArea={(b) => updateState((s) => applyMapArea(s, b))}
+          className={`h-[calc(100dvh-8.5rem)] min-h-80 md:h-auto md:border-l-2 md:border-border-strong ${tab === "list" ? "hidden md:block" : ""}`}
+        />
       </main>
     </div>
   );

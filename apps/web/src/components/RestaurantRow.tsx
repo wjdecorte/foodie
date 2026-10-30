@@ -1,4 +1,5 @@
 import type { RestaurantView } from "@askkevin/core";
+import { CheckIcon, MapPinIcon } from "@/components/icons";
 import { cuisineLabel } from "@/lib/cuisines";
 import { markerLabel, ratingState } from "@/lib/row-format";
 import { HealthBadge } from "./HealthBadge";
@@ -12,7 +13,18 @@ import { Slot, StatBox } from "./StatBox";
  * Pure presentation; `origin` is the user's rounded position held in memory when Near me is
  * active (else null), used only to compute the badge locally.
  */
-export function RestaurantRow({ view, origin }: { view: RestaurantView; origin: { lat: number; lng: number } | null }) {
+export function RestaurantRow({
+  view,
+  origin,
+  selected = false,
+  onShowOnMap,
+}: {
+  view: RestaurantView;
+  origin: { lat: number; lng: number } | null;
+  /** This restaurant is the one selected on the map (aria-current + the keylined check badge). */
+  selected?: boolean;
+  onShowOnMap?: (id: string) => void;
+}) {
   const e = view.establishment;
   // Only an ok Google block may speak for cuisine and price.
   const google = view.google?.status === "ok" ? view.google : null;
@@ -21,7 +33,12 @@ export function RestaurantRow({ view, origin }: { view: RestaurantView; origin: 
   const rating = ratingState(view.google);
 
   return (
-    <li data-testid="restaurant-row" className="ak-row flex flex-col gap-2.5 px-4 py-3.5">
+    <li
+      id={`row-${e.id}`}
+      data-testid="restaurant-row"
+      aria-current={selected ? "true" : undefined}
+      className="ak-row flex scroll-mt-20 flex-col gap-2.5 px-4 py-3.5 md:scroll-mt-2"
+    >
       <div className="flex items-start justify-between gap-3">
         {/*
           Name + tags are one block with one reserved height (two name lines below md, one at md
@@ -65,6 +82,27 @@ export function RestaurantRow({ view, origin }: { view: RestaurantView; origin: 
         price={<PriceTier tier={google?.priceTier} unavailable={google === null} />}
         health={<HealthBadge health={view.health} />}
       />
+      {onShowOnMap && (
+        <div className="flex min-h-11 items-center justify-between gap-2 md:min-h-9">
+          {selected ? (
+            <span data-testid="selected-badge" className="ak-sel-badge">
+              <CheckIcon className="size-4" />
+              Selected
+            </span>
+          ) : (
+            <span />
+          )}
+          <button
+            type="button"
+            aria-label={`Show on map: ${e.name}`}
+            className="ak-btn ak-btn-sign f-sign text-sm md:min-h-9"
+            onClick={() => onShowOnMap(e.id)}
+          >
+            <MapPinIcon className="size-4" />
+            Show on map
+          </button>
+        </div>
+      )}
     </li>
   );
 }

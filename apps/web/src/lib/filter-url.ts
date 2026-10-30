@@ -253,3 +253,21 @@ export function nextPriceRange(
   if (a === b) return {};
   return { priceMin: tier, priceMax: tier };
 }
+
+/**
+ * "Search this area": the map's rounded bounds become a filter. The Area, City and Near me filters
+ * would conflict with an explicit box (they pick a different region), so they are dropped.
+ */
+export function applyMapArea(state: BrowseState, bounds: { n: number; s: number; e: number; w: number }): BrowseState {
+  const { areas: _a, city: _c, near: _n, ...rest } = state.filters;
+  void _a;
+  void _c;
+  void _n;
+  return { ...state, filters: { ...rest, bounds }, nearMe: null };
+}
+
+export function clearMapArea(state: BrowseState): BrowseState {
+  const { bounds: _b, ...rest } = state.filters;
+  void _b;
+  return { ...state, filters: rest };
+}

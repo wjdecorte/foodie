@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import { seriousViolations } from "./axe";
 import type { Locator, Page } from "@playwright/test";
 import { fakeRatingFor } from "@askkevin/api/e2e-support";
 import { haversineMiles } from "@askkevin/core";
@@ -164,7 +164,7 @@ test.describe("desktop rows", () => {
     await expect(row.getByTestId("health-disclosure")).toContainText("No inspections in the last 24 months; latest 2022-01-05 score 88.");
   });
 
-  test("tab order inside a row follows the visual order: name, Google, health disclosure, official record", async ({ page }) => {
+  test("tab order inside a row follows the visual order: name, Google, health disclosure, official record, Show on map", async ({ page }) => {
     const row = await open(page, "Cumming Square Osteria");
     await row.getByRole("heading").getByRole("link").focus();
     const here = () => page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName);
@@ -175,6 +175,8 @@ test.describe("desktop rows", () => {
     await page.keyboard.press("Enter");
     await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: /^Official record/ })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(row.getByRole("button", { name: /^Show on map/ })).toBeFocused(); // the row's last control
     await page.keyboard.press("Tab");
     await expect(row.locator("xpath=following-sibling::li[1]").getByRole("heading").getByRole("link")).toBeFocused();
   });
@@ -257,22 +259,17 @@ test.describe("desktop rows", () => {
       await expect(rows(page)).toHaveCount(20);
       await rows(page).first().locator("summary").click();
       await expect(rows(page).first().getByTestId("health-disclosure")).toBeVisible();
-      const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
-      const bad = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
-      expect(bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
+      expect(await seriousViolations(page)).toEqual([]);
     });
 
     test(`axe: unavailable, unrated, no-inspection and Fail rows (${scheme})`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
       await page.goto("/?areas=cobb");
       await expect(rowFor(page, "Austell Road Tacos")).toBeVisible();
-      const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
-      const bad = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
-      expect(bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
+      expect(await seriousViolations(page)).toEqual([]);
       await page.goto("/?areas=cherokee");
       await expect(rowFor(page, "Ball Ground Biscuit Co.")).toBeVisible();
-      const r2 = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
-      expect(r2.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+      expect(await seriousViolations(page)).toEqual([]);
     });
   }
 });
@@ -358,8 +355,7 @@ test.describe("phone rows", () => {
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
       await page.goto("/");
       await expect(rows(page)).toHaveCount(20);
-      const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
-      expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+      expect(await seriousViolations(page)).toEqual([]);
     });
   }
 });
@@ -381,7 +377,7 @@ for (const vp of WIDTHS) {
       await page.route("**/api/restaurants*", async (route) => {
         if (first) {
           first = false;
-          await new Promise((r) => setTimeout(r, 700));
+          await new Promise((r) => setTimeout(r, 1500));
         }
         await route.continue();
       });
@@ -423,7 +419,7 @@ for (const vp of WIDTHS) {
         ].filter((x, i, arr): x is Item => !!x && arr.indexOf(x) === i);
         body.items = pick.slice(0, 6);
         body.nextCursor = null;
-        await new Promise((r) => setTimeout(r, 700));
+        await new Promise((r) => setTimeout(r, 1500));
         await route.fulfill({ response: res, json: body });
       });
       await page.goto("/?areas=north-fulton");

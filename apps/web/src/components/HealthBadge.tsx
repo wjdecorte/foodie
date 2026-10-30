@@ -8,7 +8,7 @@ import { GradeShape } from "./GradeShape";
 
 function OfficialRecordLink() {
   return (
-    <a href={DPH_PORTAL_URL} target="_blank" rel="noopener noreferrer" className="f-page inline-flex items-center gap-1 font-semibold max-sm:min-h-11">
+    <a href={DPH_PORTAL_URL} target="_blank" rel="noopener noreferrer" className="f-page inline-flex items-center gap-1 min-h-6 font-semibold max-sm:min-h-11">
       Official record
       <ExternalLinkIcon className="size-3.5" />
       <span className="sr-only"> (Georgia DPH inspection portal, opens in a new tab)</span>
