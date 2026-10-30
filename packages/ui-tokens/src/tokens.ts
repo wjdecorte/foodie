@@ -18,6 +18,10 @@ export const lightColors = {
   inkMuted: "#4B5A54",
   border: "#C9D4CF",
   borderStrong: "#697872",
+  inputSurface: "#FFFFFF",
+  inputBorder: "#5F6E68",
+  placeholder: "#58665F",
+  link: "#0B5EA8",
   guide: "#006B3F",
   onGuide: "#FFFFFF",
   panel: "#0B5EA8",
@@ -70,7 +74,11 @@ export const darkColors = {
   inkMuted: "#A2B3AD",
   border: "#27352F",
   borderStrong: "#6F8A81",
-  guide: "#00804A",
+  inputSurface: "#0A1311",
+  inputBorder: "#7B968D",
+  placeholder: "#93A59E",
+  link: "#8CC4FF",
+  guide: "#007642",
   onGuide: "#FFFFFF",
   panel: "#1566B5",
   onPanel: "#FFFFFF",
@@ -92,7 +100,7 @@ export const darkColors = {
   disabledInk: "#7F928B",
   disabledSurface: "#1D2926",
   hoverOverlay: "rgb(233 241 238 / 0.08)",
-  activeOverlay: "rgb(233 241 238 / 0.14)",
+  activeOverlay: "rgb(233 241 238 / 0.11)",
   skeletonBase: "#1D2A26",
   skeletonHighlight: "#2A3B36",
   gradeA: "#2BA56A",
@@ -106,6 +114,28 @@ export const darkColors = {
   gradeNone: "#2A3833",
   onGradeNone: "#D5E0DB",
 } as const satisfies Record<ColorRole, string>;
+
+/**
+ * Which focus ring applies where. No single colour reaches 3:1 on both a near-white
+ * page and a saturated sign in light theme, so `focusRing` is for page surfaces ONLY
+ * and `focusRingOnSign` for sign backgrounds ONLY. The contrast pair table is
+ * generated from `focusSurfaces`.
+ */
+export const focusRingFor = { page: "focusRing", sign: "focusRingOnSign" } as const;
+export const focusSurfaces = {
+  page: ["surface", "surfaceRaised", "surfaceSunken", "inputSurface"],
+  sign: ["panel", "guide", "actionPrimary"],
+} as const satisfies Record<keyof typeof focusRingFor, readonly ColorRole[]>;
+
+/**
+ * Boundary rule (WCAG 1.4.11): yellow selection/warn fills and all grade badges
+ * are < 3:1 against the page, so they ALWAYS carry a 2px keyline in `borderStrong`
+ * on page surfaces (`panelKeyline` on panel rows) plus a shape/marker cue.
+ */
+export const fillKeyline = { color: "borderStrong", onSign: "panelKeyline", width: "keyline" } as const;
+
+/** Links are always underlined (colour is never the only cue). Thickness px, offset em. */
+export const linkUnderline = { thickness: 1, offset: 0.2 } as const;
 
 /** Grade colour is never the only signal: letter + number + this shape. */
 export const gradeShapes = {
@@ -193,6 +223,10 @@ export const tokens = {
   light: lightColors,
   dark: darkColors,
   gradeShapes,
+  focusRingFor,
+  focusSurfaces,
+  fillKeyline,
+  linkUnderline,
   fontFamily,
   fontImports,
   fontWeight,

@@ -36,6 +36,8 @@ function sharedDecls(t: Tokens): Decl[] {
   for (const [k, v] of Object.entries(t.borderWidth)) d.push([`--ak-border-${k}`, `${v}px`]);
   for (const [k, v] of Object.entries(t.zIndex)) d.push([`--ak-z-${k}`, String(v)]);
   for (const [k, v] of Object.entries(t.breakpoints)) d.push([`--ak-bp-${k}`, rem(v)]);
+  d.push(["--ak-link-underline-thickness", `${t.linkUnderline.thickness}px`]);
+  d.push(["--ak-link-underline-offset", `${t.linkUnderline.offset}em`]);
   d.push(["--ak-touch-target", rem(t.touchTarget)]);
   for (const [k, v] of Object.entries(t.motion.duration)) d.push([`--ak-duration-${k}`, `${v}ms`]);
   d.push(["--ak-ease-out", t.motion.easing]);
@@ -62,6 +64,7 @@ export function buildCss(t: Tokens): string {
       block(':root[data-theme="dark"]', [["color-scheme", "dark"], ...dark]),
       block(':root[data-theme="light"]', [["color-scheme", "light"], ...light]),
       `.ak-tabular {\n  font-variant-numeric: ${t.numeric.tabular};\n}`,
+      `.ak-link {\n  color: var(--ak-color-link);\n  text-decoration: underline;\n  text-decoration-thickness: var(--ak-link-underline-thickness);\n  text-underline-offset: var(--ak-link-underline-offset);\n}`,
       `@media (prefers-reduced-motion: reduce) {\n${block(":root", reduced, "  ")}\n}`,
     ].join("\n\n") + "\n"
   );

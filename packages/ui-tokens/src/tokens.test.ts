@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   breakpoints,
   fontFamily,
+  gradeShapes,
+  linkUnderline,
   fontImports,
   fontWeight,
   motion,
@@ -96,5 +98,21 @@ describe("overlays", () => {
         expect(a).toBeLessThan(0.3);
       }
     }
+  });
+});
+
+describe("grade shapes", () => {
+  it("keeps the non-colour cue per grade", () => {
+    expect(gradeShapes).toEqual({
+      A: "circle",
+      B: "shield",
+      C: "square",
+      F: "warning-diamond",
+      none: "dashed-circle",
+    });
+  });
+  it("defines link underline tokens", () => {
+    expect(linkUnderline.thickness).toBeGreaterThan(0);
+    expect(linkUnderline.offset).toBeGreaterThan(0);
   });
 });

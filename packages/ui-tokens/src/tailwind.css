@@ -8,6 +8,10 @@
   --color-ink-muted: var(--ak-color-ink-muted);
   --color-border: var(--ak-color-border);
   --color-border-strong: var(--ak-color-border-strong);
+  --color-input-surface: var(--ak-color-input-surface);
+  --color-input-border: var(--ak-color-input-border);
+  --color-placeholder: var(--ak-color-placeholder);
+  --color-link: var(--ak-color-link);
   --color-guide: var(--ak-color-guide);
   --color-on-guide: var(--ak-color-on-guide);
   --color-panel: var(--ak-color-panel);

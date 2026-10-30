@@ -36,9 +36,13 @@ describe("buildCss structure", () => {
     expect(css).toContain("--ak-ease-out: cubic-bezier(0.16, 1, 0.3, 1);");
     expect(css).toContain("font-variant-numeric: tabular-nums");
   });
-  it("puts dark colours in both dark blocks", () => {
-    const dark = tokens.dark.surface;
-    expect(css.split(dark).length - 1).toBe(2);
+  it("emits byte-identical dark declarations in the media-query and data-theme blocks", () => {
+    const decls = (re: RegExp) => (re.exec(css)?.[1] ?? "").split("\n").map((l) => l.trim()).filter((l) => l.startsWith("--ak-"));
+    const media = decls(/@media \(prefers-color-scheme: dark\) \{\n {2}:root:not\(\[data-theme="light"\]\) \{\n([\s\S]*?)\n {2}\}/);
+    const explicit = decls(/:root\[data-theme="dark"\] \{\n([\s\S]*?)\n\}/);
+    expect(media.length).toBeGreaterThan(40);
+    expect(media).toEqual(explicit);
+    expect(media).toContain(`--ak-color-surface: ${tokens.dark.surface};`);
   });
 });
 

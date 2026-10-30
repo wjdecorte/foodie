@@ -9,6 +9,10 @@
   --ak-color-ink-muted: #4B5A54;
   --ak-color-border: #C9D4CF;
   --ak-color-border-strong: #697872;
+  --ak-color-input-surface: #FFFFFF;
+  --ak-color-input-border: #5F6E68;
+  --ak-color-placeholder: #58665F;
+  --ak-color-link: #0B5EA8;
   --ak-color-guide: #006B3F;
   --ak-color-on-guide: #FFFFFF;
   --ak-color-panel: #0B5EA8;
@@ -95,6 +99,8 @@
   --ak-bp-sm: 40rem;
   --ak-bp-md: 64rem;
   --ak-bp-lg: 80rem;
+  --ak-link-underline-thickness: 1px;
+  --ak-link-underline-offset: 0.2em;
   --ak-touch-target: 2.75rem;
   --ak-duration-fast: 150ms;
   --ak-duration-base: 200ms;
@@ -111,7 +117,11 @@
     --ak-color-ink-muted: #A2B3AD;
     --ak-color-border: #27352F;
     --ak-color-border-strong: #6F8A81;
-    --ak-color-guide: #00804A;
+    --ak-color-input-surface: #0A1311;
+    --ak-color-input-border: #7B968D;
+    --ak-color-placeholder: #93A59E;
+    --ak-color-link: #8CC4FF;
+    --ak-color-guide: #007642;
     --ak-color-on-guide: #FFFFFF;
     --ak-color-panel: #1566B5;
     --ak-color-on-panel: #FFFFFF;
@@ -133,7 +143,7 @@
     --ak-color-disabled-ink: #7F928B;
     --ak-color-disabled-surface: #1D2926;
     --ak-color-hover-overlay: rgb(233 241 238 / 0.08);
-    --ak-color-active-overlay: rgb(233 241 238 / 0.14);
+    --ak-color-active-overlay: rgb(233 241 238 / 0.11);
     --ak-color-skeleton-base: #1D2A26;
     --ak-color-skeleton-highlight: #2A3B36;
     --ak-color-grade-a: #2BA56A;
@@ -160,7 +170,11 @@
   --ak-color-ink-muted: #A2B3AD;
   --ak-color-border: #27352F;
   --ak-color-border-strong: #6F8A81;
-  --ak-color-guide: #00804A;
+  --ak-color-input-surface: #0A1311;
+  --ak-color-input-border: #7B968D;
+  --ak-color-placeholder: #93A59E;
+  --ak-color-link: #8CC4FF;
+  --ak-color-guide: #007642;
   --ak-color-on-guide: #FFFFFF;
   --ak-color-panel: #1566B5;
   --ak-color-on-panel: #FFFFFF;
@@ -182,7 +196,7 @@
   --ak-color-disabled-ink: #7F928B;
   --ak-color-disabled-surface: #1D2926;
   --ak-color-hover-overlay: rgb(233 241 238 / 0.08);
-  --ak-color-active-overlay: rgb(233 241 238 / 0.14);
+  --ak-color-active-overlay: rgb(233 241 238 / 0.11);
   --ak-color-skeleton-base: #1D2A26;
   --ak-color-skeleton-highlight: #2A3B36;
   --ak-color-grade-a: #2BA56A;
@@ -208,6 +222,10 @@
   --ak-color-ink-muted: #4B5A54;
   --ak-color-border: #C9D4CF;
   --ak-color-border-strong: #697872;
+  --ak-color-input-surface: #FFFFFF;
+  --ak-color-input-border: #5F6E68;
+  --ak-color-placeholder: #58665F;
+  --ak-color-link: #0B5EA8;
   --ak-color-guide: #006B3F;
   --ak-color-on-guide: #FFFFFF;
   --ak-color-panel: #0B5EA8;
@@ -249,6 +267,13 @@
 
 .ak-tabular {
   font-variant-numeric: tabular-nums;
+}
+
+.ak-link {
+  color: var(--ak-color-link);
+  text-decoration: underline;
+  text-decoration-thickness: var(--ak-link-underline-thickness);
+  text-underline-offset: var(--ak-link-underline-offset);
 }
 
 @media (prefers-reduced-motion: reduce) {
