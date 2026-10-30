@@ -1,26 +1,338 @@
 @import "tailwindcss";
+@import "@askkevin/ui-tokens/tokens.css";
+@import "@askkevin/ui-tokens/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+ * Exit Services Panel. Tokens (--ak-*) come from @askkevin/ui-tokens; light/dark follow the system.
+ *
+ * Focus rule (packages/ui-tokens/README.md): `focusRing` on page surfaces and inputs ONLY,
+ * `focusRingOnSign` over guide / panel / primary-action fills ONLY.
+ *   .f-page  ring outside the control, on a page surface
+ *   .f-sign  ring outside the control, drawn on a guide/panel background (the control sits on a sign)
+ *   .f-fill  ring inside the control, drawn over its own guide/primary-action fill
+ */
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    background: var(--ak-color-surface);
+    color: var(--ak-color-ink);
+    font-family: var(--ak-font-sans);
+    scrollbar-color: var(--ak-color-border-strong) var(--ak-color-surface-sunken);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    font-size: var(--ak-text-base-size);
+    line-height: var(--ak-text-base-line-height);
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: var(--ak-color-selection);
+    color: var(--ak-color-on-selection);
+  }
+  input,
+  select,
+  button,
+  textarea {
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+  }
+  input,
+  textarea {
+    caret-color: currentColor;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled,
+  select:disabled,
+  input:disabled {
+    cursor: not-allowed;
+  }
+  a {
+    color: var(--ak-color-link);
+    text-decoration: underline;
+    text-decoration-thickness: var(--ak-link-underline-thickness);
+    text-underline-offset: var(--ak-link-underline-offset);
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  ::placeholder {
+    color: var(--ak-color-placeholder);
+    opacity: 1;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  /* Focus rings: 3px, 2px gap. */
+  .f-page:focus-visible {
+    outline: 3px solid var(--ak-color-focus-ring);
+    outline-offset: 2px;
+  }
+  .f-sign:focus-visible {
+    outline: 3px solid var(--ak-color-focus-ring-on-sign);
+    outline-offset: 2px;
+  }
+  /* Scroll regions that touch the viewport edge: ring drawn inside. */
+  .f-inset:focus-visible {
+    outline: 3px solid var(--ak-color-focus-ring);
+    outline-offset: -3px;
+  }
+  .f-fill:focus-visible {
+    outline: 3px solid var(--ak-color-focus-ring-on-sign);
+    outline-offset: -5px;
+  }
+
+  .ak-ease {
+    transition-property: background-color, border-color, color, opacity, transform;
+    transition-duration: var(--ak-duration-fast);
+    transition-timing-function: var(--ak-ease-out);
+  }
+
+  /* Buttons -------------------------------------------------------------------------------- */
+  .ak-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--ak-space-2);
+    min-height: var(--ak-touch-target);
+    min-width: var(--ak-touch-target);
+    padding: 0 var(--ak-space-4);
+    border-radius: var(--ak-radius-sm);
+    border: var(--ak-border-keyline) solid transparent;
+    font-weight: var(--ak-weight-semibold);
+    line-height: 1.2;
+    white-space: nowrap;
+    transition-property: background-color, border-color, color, opacity;
+    transition-duration: var(--ak-duration-fast);
+    transition-timing-function: var(--ak-ease-out);
+  }
+  /* Outlined control on a guide / panel sign. */
+  .ak-btn-sign {
+    color: var(--ak-color-on-panel);
+    border-color: var(--ak-color-panel-keyline);
+    background: transparent;
+  }
+  .ak-btn-sign:hover:not(:disabled) {
+    background: rgb(0 0 0 / 0.2); /* darken: white text keeps its contrast */
+  }
+  .ak-btn-sign:active:not(:disabled) {
+    background: rgb(0 0 0 / 0.32);
+  }
+  .ak-btn-sign[aria-pressed="true"],
+  .ak-btn-sign[aria-selected="true"] {
+    background: var(--ak-color-selection);
+    color: var(--ak-color-on-selection);
+  }
+  .ak-btn-sign[aria-pressed="true"]:hover:not(:disabled),
+  .ak-btn-sign[aria-selected="true"]:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--ak-color-selection) 88%, #fff);
+  }
+  .ak-btn-sign:disabled {
+    border-style: dashed;
+    border-color: rgb(255 255 255 / 0.65);
+    color: rgb(255 255 255 / 0.78);
+  }
+  /* Solid primary action (green). */
+  .ak-btn-primary {
+    background: var(--ak-color-action-primary);
+    color: var(--ak-color-on-action-primary);
+    border-color: var(--ak-color-action-primary);
+  }
+  .ak-btn-primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--ak-color-action-primary) 86%, #000);
+  }
+  .ak-btn-primary:active:not(:disabled) {
+    background: color-mix(in srgb, var(--ak-color-action-primary) 72%, #000);
+  }
+  .ak-btn-primary:disabled {
+    background: var(--ak-color-disabled-surface);
+    color: var(--ak-color-disabled-ink);
+    border-color: var(--ak-color-border);
+  }
+  .ak-btn-primary[aria-busy="true"] {
+    cursor: progress;
+  }
+  /* Quiet button on a page surface. */
+  .ak-btn-page {
+    background: var(--ak-color-surface-raised);
+    color: var(--ak-color-ink);
+    border-color: var(--ak-color-border-strong);
+  }
+  .ak-btn-page:hover:not(:disabled) {
+    background: var(--ak-color-surface-sunken);
+  }
+  .ak-btn-page:active:not(:disabled) {
+    background: var(--ak-color-border);
+  }
+  .ak-btn-page:disabled {
+    color: var(--ak-color-disabled-ink);
+    background: var(--ak-color-disabled-surface);
+    border-color: var(--ak-color-border);
+  }
+
+  /* Native select -------------------------------------------------------------------------- */
+  .ak-select {
+    appearance: none;
+    min-height: var(--ak-touch-target);
+    width: 100%;
+    padding: 0 2.25rem 0 var(--ak-space-3);
+    border-radius: var(--ak-radius-sm);
+    border: var(--ak-border-hairline) solid var(--ak-color-input-border);
+    background: var(--ak-color-input-surface);
+    color: var(--ak-color-ink);
+    transition-property: background-color, border-color, color;
+    transition-duration: var(--ak-duration-fast);
+    transition-timing-function: var(--ak-ease-out);
+  }
+  .ak-select:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--ak-color-input-surface) 90%, var(--ak-color-ink));
+  }
+  .ak-select:disabled {
+    background: var(--ak-color-disabled-surface);
+    color: var(--ak-color-disabled-ink);
+    border-style: dashed;
+  }
+  .ak-select[aria-invalid="true"] {
+    border-color: var(--ak-color-error);
+  }
+
+  /* Checkbox (native input, custom skin) ---------------------------------------------------- */
+  .ak-check {
+    appearance: none;
+    flex: none;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: 0;
+    border-radius: var(--ak-radius-sm);
+    border: var(--ak-border-keyline) solid var(--ak-color-panel-keyline);
+    background: transparent;
+    transition-property: background-color, border-color;
+    transition-duration: var(--ak-duration-fast);
+    transition-timing-function: var(--ak-ease-out);
+  }
+  .ak-check:checked {
+    background: var(--ak-color-selection);
+  }
+  .ak-check:disabled {
+    border-style: dashed;
+    opacity: 0.8;
+  }
+  .ak-check-page {
+    border-color: var(--ak-color-border-strong);
+    background: var(--ak-color-input-surface);
+  }
+
+  /* Service-panel rows --------------------------------------------------------------------- */
+  .ak-row {
+    position: relative;
+    border-radius: var(--ak-radius-panel);
+    background: var(--ak-color-panel);
+    color: var(--ak-color-on-panel);
+    box-shadow: var(--ak-shadow-sm);
+  }
+  /* The thin inset white keyline of an exit service panel. */
+  .ak-row::before {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border-radius: calc(var(--ak-radius-panel) - 3px);
+    border: var(--ak-border-hairline) solid var(--ak-color-panel-keyline);
+    pointer-events: none;
+  }
+
+  /* Loading skeleton ----------------------------------------------------------------------- */
+  .ak-skel {
+    background: var(--ak-color-skeleton-base);
+    border-radius: var(--ak-radius-sm);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .ak-skel {
+      background-image: linear-gradient(
+        90deg,
+        var(--ak-color-skeleton-base) 0%,
+        var(--ak-color-skeleton-highlight) 50%,
+        var(--ak-color-skeleton-base) 100%
+      );
+      background-size: 200% 100%;
+      animation: ak-shimmer 1.4s linear infinite;
+    }
+  }
+  @keyframes ak-shimmer {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: -100% 0;
+    }
+  }
+
+  /* Cuisine popover (native popover API: top layer, never clipped) -------------------------- */
+  .ak-popover {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 0;
+    width: min(22rem, calc(100vw - 1rem));
+    border: var(--ak-border-keyline) solid var(--ak-color-border-strong);
+    border-radius: var(--ak-radius-panel);
+    background: var(--ak-color-surface-raised);
+    color: var(--ak-color-ink);
+    box-shadow: var(--ak-shadow-md);
+    overflow: hidden;
+  }
+  .ak-popover:popover-open {
+    display: flex;
+    flex-direction: column;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .ak-popover:popover-open {
+      animation: ak-pop var(--ak-duration-base) var(--ak-ease-out);
+    }
+  }
+  @keyframes ak-pop {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+
+  /* Filters sheet (modal dialog) ----------------------------------------------------------- */
+  .ak-sheet {
+    margin: auto 0 0 0;
+    padding: 0;
+    width: 100%;
+    max-width: none;
+    max-height: 92dvh;
+    border: 0;
+    border-top: var(--ak-border-keyline) solid var(--ak-color-panel-keyline);
+    border-radius: var(--ak-radius-panel) var(--ak-radius-panel) 0 0;
+    background: var(--ak-color-panel);
+    color: var(--ak-color-on-panel);
+    overflow: hidden;
+  }
+  .ak-sheet[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  .ak-sheet::backdrop {
+    background: rgb(0 0 0 / 0.55);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .ak-sheet[open] {
+      animation: ak-sheet-in var(--ak-duration-slow) var(--ak-ease-out);
+    }
+  }
+  @keyframes ak-sheet-in {
+    from {
+      transform: translateY(1.5rem);
+      opacity: 0;
+    }
+  }
 }

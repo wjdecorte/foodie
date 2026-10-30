@@ -179,10 +179,12 @@ export function apiQueryString(
   return p.toString();
 }
 
+export type FilterLabel = "Area" | "Cuisine" | "Price" | "Google rating" | "Reviews" | "Health grade" | "Near me";
+
 /** One label per active filter control (the include-* checkboxes only qualify another filter). */
-export function activeFilterLabels(state: BrowseState): string[] {
+export function activeFilterLabels(state: BrowseState): FilterLabel[] {
   const f = state.filters;
-  const out: string[] = [];
+  const out: FilterLabel[] = [];
   if (f.areas?.length) out.push("Area");
   if (f.cuisines?.length) out.push("Cuisine");
   if (f.priceMin !== undefined || f.priceMax !== undefined) out.push("Price");
@@ -191,4 +193,63 @@ export function activeFilterLabels(state: BrowseState): string[] {
   if (f.minGrade !== undefined || f.minHealth !== undefined) out.push("Health grade");
   if (state.nearMe) out.push("Near me");
   return out;
+}
+
+/** Clears one control (and the checkbox that only qualifies it); everything else is kept. */
+export function clearFilter(state: BrowseState, label: FilterLabel): BrowseState {
+  const filters: Filters = { ...state.filters };
+  let nearMe = state.nearMe;
+  switch (label) {
+    case "Area":
+      delete filters.areas;
+      break;
+    case "Cuisine":
+      delete filters.cuisines;
+      break;
+    case "Price":
+      delete filters.priceMin;
+      delete filters.priceMax;
+      delete filters.includeUnknownPrice;
+      break;
+    case "Google rating":
+      delete filters.minGoogle;
+      break;
+    case "Reviews":
+      delete filters.minReviews;
+      break;
+    case "Health grade":
+      delete filters.minGrade;
+      delete filters.minHealth;
+      delete filters.includeNoInspection;
+      break;
+    case "Near me":
+      nearMe = null;
+      break;
+  }
+  return { ...state, filters, nearMe };
+}
+
+/** Adds or removes a cuisine; sorted so the URL is canonical whatever order they were picked in. */
+export function toggleCuisine(current: string[] | undefined, slug: string): string[] | undefined {
+  const set = new Set(current ?? []);
+  if (set.has(slug)) set.delete(slug);
+  else set.add(slug);
+  return set.size === 0 ? undefined : [...set].sort();
+}
+
+/**
+ * The four price buttons form a range. Clicking outside the range extends it; clicking inside a
+ * wider range narrows it to that tier; clicking the only selected tier clears the range.
+ */
+export function nextPriceRange(
+  current: { priceMin?: PriceTier | undefined; priceMax?: PriceTier | undefined },
+  tier: PriceTier,
+): { priceMin?: PriceTier; priceMax?: PriceTier } {
+  const a = current.priceMin ?? current.priceMax;
+  const b = current.priceMax ?? current.priceMin;
+  if (a === undefined || b === undefined) return { priceMin: tier, priceMax: tier };
+  if (tier < a) return { priceMin: tier, priceMax: b };
+  if (tier > b) return { priceMin: a, priceMax: tier };
+  if (a === b) return {};
+  return { priceMin: tier, priceMax: tier };
 }

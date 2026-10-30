@@ -6,6 +6,9 @@ import {
   apiQueryString,
   browseQueryString,
   browseStateFromSearchParams,
+  clearFilter,
+  nextPriceRange,
+  toggleCuisine,
   filtersToSearchParams,
   roundCoord,
   searchParamsToFilters,
@@ -214,5 +217,76 @@ describe("activeFilterLabels", () => {
     expect(
       activeFilterLabels({ filters: { includeNoInspection: true, includeUnknownPrice: true }, sort: "best", nearMe: null }),
     ).toEqual([]);
+  });
+});
+
+describe("clearFilter", () => {
+  const full: Parameters<typeof clearFilter>[0] = {
+    filters: {
+      areas: ["cobb"],
+      cuisines: ["italian"],
+      priceMin: 2,
+      priceMax: 3,
+      includeUnknownPrice: true,
+      minGoogle: 4,
+      minReviews: 25,
+      minHealth: 80,
+      minGrade: "B",
+      includeNoInspection: true,
+    },
+    sort: "rating",
+    nearMe: { radiusMi: 5 },
+  };
+
+  it("clears one control, including its qualifying checkbox, and keeps the rest", () => {
+    expect(clearFilter(full, "Price").filters).toEqual({
+      areas: ["cobb"],
+      cuisines: ["italian"],
+      minGoogle: 4,
+      minReviews: 25,
+      minHealth: 80,
+      minGrade: "B",
+      includeNoInspection: true,
+    });
+    expect(clearFilter(full, "Health grade").filters.includeNoInspection).toBeUndefined();
+    expect(clearFilter(full, "Health grade").filters.minGrade).toBeUndefined();
+    expect(clearFilter(full, "Health grade").filters.minHealth).toBeUndefined();
+    expect(clearFilter(full, "Near me").nearMe).toBeNull();
+    expect(clearFilter(full, "Area").filters.areas).toBeUndefined();
+    expect(clearFilter(full, "Cuisine").filters.cuisines).toBeUndefined();
+    expect(clearFilter(full, "Google rating").filters.minGoogle).toBeUndefined();
+    expect(clearFilter(full, "Reviews").filters.minReviews).toBeUndefined();
+    expect(clearFilter(full, "Reviews").sort).toBe("rating");
+  });
+
+  it("clearing every active label leaves no active filters", () => {
+    let s = full;
+    for (const l of activeFilterLabels(full)) s = clearFilter(s, l);
+    expect(activeFilterLabels(s)).toEqual([]);
+    expect(s.filters).toEqual({});
+  });
+});
+
+describe("toggleCuisine", () => {
+  it("adds and removes slugs, keeping the list sorted so URLs are canonical", () => {
+    expect(toggleCuisine(undefined, "thai")).toEqual(["thai"]);
+    expect(toggleCuisine(["thai"], "italian")).toEqual(["italian", "thai"]);
+    expect(toggleCuisine(["italian", "thai"], "italian")).toEqual(["thai"]);
+    expect(toggleCuisine(["thai"], "thai")).toBeUndefined();
+  });
+});
+
+describe("nextPriceRange", () => {
+  it("starts a range, extends it, narrows it, and clears it", () => {
+    expect(nextPriceRange({}, 2)).toEqual({ priceMin: 2, priceMax: 2 });
+    expect(nextPriceRange({ priceMin: 2, priceMax: 2 }, 4)).toEqual({ priceMin: 2, priceMax: 4 });
+    expect(nextPriceRange({ priceMin: 2, priceMax: 2 }, 1)).toEqual({ priceMin: 1, priceMax: 2 });
+    expect(nextPriceRange({ priceMin: 1, priceMax: 4 }, 3)).toEqual({ priceMin: 3, priceMax: 3 });
+    expect(nextPriceRange({ priceMin: 3, priceMax: 3 }, 3)).toEqual({});
+  });
+
+  it("treats a half-open range as min=max", () => {
+    expect(nextPriceRange({ priceMin: 2 }, 3)).toEqual({ priceMin: 2, priceMax: 3 });
+    expect(nextPriceRange({ priceMax: 3 }, 1)).toEqual({ priceMin: 1, priceMax: 3 });
   });
 });
