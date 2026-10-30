@@ -1,9 +1,12 @@
 import { Hono } from "hono";
 import { handle } from "hono/vercel";
-import { createApp, createMemoryBudget, createMemoryCache } from "@askkevin/api";
+import { createApp, createMemoryBudget, createMemoryCache, safeMessage } from "@askkevin/api";
 import { createDb } from "@askkevin/db";
 import { createGoogle } from "@askkevin/providers";
 
+// Route segment config (dynamic/runtime) is rejected under cacheComponents; handlers that read the
+// request are dynamic and the Node runtime is the default.
+//
 // Nothing here touches env or the database at import time (keeps `next build` env-free).
 const cache = createMemoryCache();
 const dailyBudget = (): number => {
@@ -29,8 +32,7 @@ function serve(req: Request): Response | Promise<Response> {
   try {
     handler ??= build();
   } catch (err) {
-    const msg = (err instanceof Error ? err.message : String(err)).replace(/\w+:\/\/\S+/g, "[url]");
-    console.error("api error:", msg);
+    console.error("api error:", safeMessage(err));
     return Response.json({ error: "internal" }, { status: 500 });
   }
   return handler(req);

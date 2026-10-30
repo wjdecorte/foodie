@@ -2,8 +2,9 @@ import { afterAll, beforeAll, describe, expect, expectTypeOf, it, vi } from "vit
 import { hc } from "hono/client";
 import { type Area, type RatingInfo, type RestaurantView } from "@askkevin/core";
 import { schema, type Db } from "@askkevin/db";
+import { sql } from "drizzle-orm";
 import { ProviderRequestError, type RatingProvider } from "@askkevin/providers";
-import { createTestDb } from "../../../db/test/harness.ts";
+import { createTestDb } from "@askkevin/db/testing";
 import { createApp, type AppType } from "../app";
 import { createMemoryBudget } from "../budget";
 import { createMemoryCache } from "../cache";
@@ -28,7 +29,10 @@ interface Model {
   rating: number | null;
   reviews: number | null;
   tier: 1 | 2 | 3 | 4 | null;
+  /** Cuisine reported by the (fake) provider. */
   cuisine: string;
+  /** Cuisine stored in the SQL tag table; deliberately different from the provider's. */
+  sqlCuisine: string;
   score: number | null;
 }
 const model: Model[] = Array.from({ length: N }, (_, i) => {
@@ -42,6 +46,7 @@ const model: Model[] = Array.from({ length: N }, (_, i) => {
     reviews: matched ? 10 + i * 10 : null,
     tier: matched && i % 7 !== 0 ? ((1 + (i % 4)) as 1 | 2 | 3 | 4) : null,
     cuisine: CUISINE[i % 3]!,
+    sqlCuisine: CUISINE[(i + 1) % 3]!,
     score: i % 8 === 0 ? null : 75 + (i % 25),
   };
 });
@@ -84,7 +89,7 @@ beforeAll(async () => {
       })
       .returning({ id: schema.establishment.id });
     idOf[m.name] = row!.id;
-    await db.insert(schema.establishmentCuisine).values({ establishmentId: row!.id, cuisineSlug: m.cuisine });
+    await db.insert(schema.establishmentCuisine).values({ establishmentId: row!.id, cuisineSlug: m.sqlCuisine });
     if (m.score !== null) {
       await db.insert(schema.inspection).values({
         establishmentId: row!.id,
@@ -135,7 +140,7 @@ function fakeProvider(mode: "ok" | "down" = "ok") {
   return { provider, calls, fetchedIds: () => calls.flat() };
 }
 
-function setup(opts: { mode?: "ok" | "down"; google?: null; rng?: () => number; randomUuid?: () => string } = {}) {
+function setup(opts: { mode?: "ok" | "down"; google?: null; rng?: () => number; randomUuid?: () => string; pickScanCap?: number; listMaxLoops?: number } = {}) {
   const fake = fakeProvider(opts.mode);
   const budget = createMemoryBudget({ daily: { google: 100000 } });
   const app = createApp({
@@ -146,6 +151,8 @@ function setup(opts: { mode?: "ok" | "down"; google?: null; rng?: () => number; 
     now: () => NOW,
     ...(opts.rng ? { rng: opts.rng } : {}),
     ...(opts.randomUuid ? { randomUuid: opts.randomUuid } : {}),
+    ...(opts.listMaxLoops ? { listMaxLoops: opts.listMaxLoops } : {}),
+    ...(opts.pickScanCap ? { pickScanCap: opts.pickScanCap } : {}),
   });
   return { app, fake, budget };
 }
@@ -200,9 +207,24 @@ describe("GET /restaurants filters", () => {
     expect(bounds.body.items.every((i) => ["cherokee", "forsyth"].includes(i.establishment.area!))).toBe(true);
   });
 
-  it("filters by cuisines", async () => {
+  it("filters cuisines in SQL only (stored tags, not provider cuisines)", async () => {
     const { body } = await list(app, `${ALL}&cuisines=thai,bbq`);
-    expect(names(body)).toEqual(expected((m) => m.matched && m.cuisine !== "pizza")); // core re-checks cuisines against provider data
+    expect(names(body)).toEqual(expected((m) => m.sqlCuisine !== "pizza"));
+    // provider-reported cuisines play no part: this differs from a provider-based filter
+    expect(names(body)).not.toEqual(expected((m) => m.matched && m.cuisine !== "pizza"));
+  });
+
+  it("near is decided by SQL only (no sphere-vs-spheroid disagreement)", async () => {
+    const [lat, lng] = [34.0754, -84.2941];
+    const target = idOf["r-3"]!;
+    const res = await db.execute(
+      sql`SELECT ST_Distance(location, ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)::geography) AS d FROM establishment WHERE id = ${target}`,
+    );
+    const miles = Number((res.rows[0] as { d: number | string }).d) / 1609.344;
+    const inside = await list(app, `${ALL}&near=${lat},${lng},${miles * 1.0000001}`);
+    expect(inside.body.items.map((i) => i.establishment.id)).toContain(target);
+    const outside = await list(app, `${ALL}&near=${lat},${lng},${miles * 0.9999999}`);
+    expect(outside.body.items.map((i) => i.establishment.id)).not.toContain(target);
   });
 
   it("filters by price, with unknown handling", async () => {
@@ -245,7 +267,7 @@ describe("GET /restaurants filters", () => {
   it("combines filters with AND", async () => {
     const { body } = await list(app, `${ALL}&areas=cobb&minHealth=85&cuisines=thai`);
     expect(names(body)).toEqual(
-      expected((m) => m.area === "cobb" && m.cuisine === "thai" && m.score !== null && m.score >= 85),
+      expected((m) => m.area === "cobb" && m.sqlCuisine === "thai" && m.score !== null && m.score >= 85),
     );
   });
 
@@ -296,7 +318,12 @@ describe("GET /restaurants paging and sorting", () => {
     do {
       const { body }: { body: ListBody } = await list(app, `limit=5&minGoogle=4${cursor ? `&cursor=${cursor}` : ""}`);
       expect(body.items.length).toBeLessThanOrEqual(5);
-      expect(body.mayHaveMore).toBe(body.nextCursor !== null);
+      if (body.nextCursor !== null) {
+        expect(body.mayHaveMore).toBe(true);
+        expect(body.items).toHaveLength(5); // dense data: a continued page is always full
+      } else {
+        expect(body.mayHaveMore).toBe(false);
+      }
       seen.push(...body.items.map((i) => i.establishment.id));
       cursor = body.nextCursor;
       pages += 1;
@@ -308,8 +335,8 @@ describe("GET /restaurants paging and sorting", () => {
   });
 
   it("reports mayHaveMore when the loop budget is exhausted with fewer than limit accepted", async () => {
-    const { app } = setup();
-    // no score reaches 100, so nothing passes; with limit=1 a request scans 5 batches of 3 rows = 15 of 40
+    const { app } = setup({ listMaxLoops: 2 });
+    // no score reaches 100, so nothing passes; with limit=1 a request scans 2 batches of 10 rows = 20 of 40
     const first = await list(app, "limit=1&minHealth=100");
     expect(first.body.items.length).toBe(0);
     expect(first.body.nextCursor).not.toBeNull();
@@ -325,7 +352,7 @@ describe("GET /restaurants paging and sorting", () => {
       expect(++hops).toBeLessThan(20);
     }
     expect(seen).toEqual([]);
-    expect(hops).toBeGreaterThanOrEqual(2);
+    expect(hops).toBe(1); // 40 rows at 20 per request
   });
 
   it("reuses the cache across pages", async () => {
@@ -336,6 +363,34 @@ describe("GET /restaurants paging and sorting", () => {
     await list(app, `limit=5&cursor=${p1.body.nextCursor}`);
     const ids = fake.fetchedIds();
     expect(new Set(ids).size).toBe(ids.length); // no id fetched twice
+  });
+
+  it("enriches only what it returns: fetched ids == the page (never 3x)", async () => {
+    const { app, fake } = setup();
+    const { body } = await list(app, "limit=10");
+    const returned = body.items.map((i) => i.establishment.googlePlaceId).filter(Boolean);
+    expect(body.items).toHaveLength(10);
+    expect([...fake.fetchedIds()].sort()).toEqual([...returned].sort());
+  });
+
+  it("does not fetch ratings for health-rejected rows", async () => {
+    const { app, fake } = setup();
+    const { body } = await list(app, "limit=5&minHealth=95");
+    expect(body.items.length).toBeGreaterThan(0);
+    for (const id of fake.fetchedIds()) {
+      const m = model[Number(id.slice(2))]!;
+      expect(m.score).not.toBeNull();
+      expect(m.score!).toBeGreaterThanOrEqual(95);
+    }
+    expect(fake.fetchedIds().length).toBeLessThanOrEqual(5);
+  });
+
+  it("parses enums and booleans case-insensitively", async () => {
+    const { app } = setup();
+    const a = await list(app, `${ALL}&areas=COBB&minGrade=a&sort=RATING&includeUnknownPrice=TRUE&priceMin=3`);
+    const b = await list(app, `${ALL}&areas=cobb&minGrade=A&sort=rating&includeUnknownPrice=true&priceMin=3`);
+    expect(a.status).toBe(200);
+    expect(a.body.items.map((i) => i.establishment.id)).toEqual(b.body.items.map((i) => i.establishment.id));
   });
 
   it("applies sort page-locally", async () => {
@@ -350,6 +405,9 @@ describe("GET /restaurants paging and sorting", () => {
     expect(ratings).toEqual([...ratings].sort((a, b) => b - a));
     const dist = await list(app, `limit=8&sort=distance&near=34.0754,-84.2941,50`);
     expect(dist.status).toBe(200);
+    // sort=distance without near falls back to the default (best) order
+    const noOrigin = await list(app, "limit=8&sort=distance");
+    expect(noOrigin.body.items.map((i) => i.establishment.id)).toEqual(def.body.items.map((i) => i.establishment.id));
   });
 });
 
@@ -366,6 +424,16 @@ describe("rating provider failure", () => {
     }
     const withHealth = body.items.find((i) => i.establishment.name === "r-3")!;
     expect(withHealth.health.average).not.toBeNull();
+  });
+
+  it("cuisine filter returns every SQL match when the provider is down or google is null", async () => {
+    const want = expected((m) => m.sqlCuisine === "thai");
+    for (const o of [{ mode: "down" as const }, { google: null }]) {
+      const { app } = setup(o);
+      const { status, body } = await list(app, `${ALL}&cuisines=thai`);
+      expect(status).toBe(200);
+      expect(names(body)).toEqual(want);
+    }
   });
 
   it("with google: null makes no provider calls and consumes no budget", async () => {
@@ -390,7 +458,7 @@ describe("GET /restaurants/pick", () => {
   const pick = async (app: ReturnType<typeof setup>["app"], qs = "") => {
     const res = await app.request(`/restaurants/pick?${qs}`);
     expect(res.status).toBe(200);
-    return (await res.json()) as { item: RestaurantView | null };
+    return (await res.json()) as { item: RestaurantView | null; searchedAll: boolean };
   };
 
   it("is not shadowed by /:id and is deterministic with injected randomness", async () => {
@@ -407,7 +475,37 @@ describe("GET /restaurants/pick", () => {
     const { app } = setup({ rng: () => 0, randomUuid: () => LOW });
     const ids = sortedIds();
     expect((await pick(app, `exclude=${ids[0]}`)).item?.establishment.id).toBe(ids[1]);
-    expect((await pick(app, `exclude=${ids.join(",")}`)).item).toBeNull();
+    const all = await pick(app, `exclude=${ids.join(",").toUpperCase()}`); // ids are matched case-insensitively
+    expect(all).toEqual({ item: null, searchedAll: true });
+  });
+
+  it("reports searchedAll: false when the scan cap stops the search", async () => {
+    const { app } = setup({ randomUuid: () => LOW, pickScanCap: 5 });
+    const ids = sortedIds();
+    const r = await pick(app, `exclude=${ids.slice(0, 5).join(",")}`);
+    expect(r).toEqual({ item: null, searchedAll: false });
+  });
+
+  it("enriches a single item when no post-enrichment filter is active", async () => {
+    const { app, fake } = setup({ rng: () => 0, randomUuid: () => LOW });
+    const unmatched = model.filter((m) => !m.matched).map((m) => idOf[m.name]!);
+    const r = await pick(app, `exclude=${unmatched.join(",")}`);
+    expect(r.item).not.toBeNull();
+    expect(fake.fetchedIds()).toHaveLength(1);
+    // health-only filters stay local: rejected rows are never fetched
+    const h = setup({ rng: () => 0, randomUuid: () => LOW });
+    const hr = await pick(h.app, "minHealth=95");
+    expect(hr.item?.health.average).toBeGreaterThanOrEqual(95);
+    expect(h.fake.fetchedIds().length).toBeLessThanOrEqual(1);
+  });
+
+  it("enriches in groups of at most 5 when a rating filter is active", async () => {
+    const { app, fake } = setup({ rng: () => 0, randomUuid: () => LOW });
+    const unmatched = model.filter((m) => !m.matched).map((m) => idOf[m.name]!);
+    const r = await pick(app, `minGoogle=5&exclude=${unmatched.join(",")}`); // unmatched rows are kept by core
+    expect(r.item?.google?.rating).toBe(5);
+    expect(fake.calls.length).toBeGreaterThan(0);
+    for (const c of fake.calls) expect(c.length).toBeLessThanOrEqual(5);
   });
 
   it("wraps around when the random start is past every id", async () => {
@@ -419,7 +517,7 @@ describe("GET /restaurants/pick", () => {
     const { app } = setup({ randomUuid: () => LOW });
     const cobb = await pick(app, "areas=cobb");
     expect(cobb.item?.establishment.area).toBe("cobb");
-    expect((await pick(app, "city=Nowhere")).item).toBeNull();
+    expect(await pick(app, "city=Nowhere")).toEqual({ item: null, searchedAll: true });
     const bad = await app.request("/restaurants/pick?priceMin=9");
     expect(bad.status).toBe(400);
   });

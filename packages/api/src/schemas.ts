@@ -23,7 +23,9 @@ export const SOURCE_URL = "https://ga.healthinspections.us/stateofgeorgia/";
  *   sort                  best|health|rating|distance|price (default best; page-local)
  *   cursor                opaque, from a previous nextCursor
  *   limit                 default 20, clamped to 1..50 (non-numeric is a 400)
- *   exclude               (pick only) comma list of establishment ids
+ *   exclude               (pick only) comma list of establishment ids (lowercased)
+ *
+ * Enum and boolean values are case-insensitive.
  *
  * Unknown params (including minYelp) are ignored. An empty string means "absent".
  * Invalid values produce a 400 {error:"invalid_query", issues:[{path,message}]}.
@@ -43,7 +45,10 @@ const int = z
   .string()
   .regex(/^[+-]?\d+$/, "must be an integer")
   .transform(Number);
-const bool = z.enum(["true", "false"]).transform((v) => v === "true");
+/** Case-insensitive helpers: enums and booleans accept any casing. */
+const lower = (v: unknown) => (typeof v === "string" ? v.toLowerCase() : v);
+const upper = (v: unknown) => (typeof v === "string" ? v.toUpperCase() : v);
+const bool = z.preprocess(lower, z.enum(["true", "false"])).transform((v) => v === "true");
 
 /** "a,b,c" -> parts (trimmed, empties dropped). */
 const parts = (s: string): string[] =>
@@ -52,6 +57,7 @@ const parts = (s: string): string[] =>
     .map((p) => p.trim())
     .filter((p) => p.length > 0);
 const list = z.string().transform(parts);
+const lowerList = z.string().transform((s) => parts(s).map((p) => p.toLowerCase()));
 
 const AREA = z.enum(["cherokee", "forsyth", "cobb", "north-fulton", "dunwoody"]);
 const tier = int.pipe(z.number().int().min(1).max(4)).transform((n) => n as 1 | 2 | 3 | 4);
@@ -82,7 +88,7 @@ const boundsSchema = z
   .transform(([n, s, e, w]) => ({ n, s, e, w }));
 
 export const querySchema = z.object({
-  areas: opt(list.pipe(z.array(AREA))),
+  areas: opt(lowerList.pipe(z.array(AREA))),
   city: opt(z.string().trim()),
   near: opt(nearSchema),
   bounds: opt(boundsSchema),
@@ -93,12 +99,12 @@ export const querySchema = z.object({
   minGoogle: opt(num.pipe(z.number().min(0).max(5))),
   minReviews: opt(int.pipe(z.number().int().min(0))),
   minHealth: opt(num.pipe(z.number().min(0).max(100))),
-  minGrade: opt(z.enum(["A", "B", "C", "F"])),
+  minGrade: opt(z.preprocess(upper, z.enum(["A", "B", "C", "F"]))),
   includeNoInspection: opt(bool),
-  sort: opt(z.enum(["best", "health", "rating", "distance", "price"])),
+  sort: opt(z.preprocess(lower, z.enum(["best", "health", "rating", "distance", "price"]))),
   cursor: opt(z.string()),
   limit: opt(int),
-  exclude: opt(list),
+  exclude: opt(lowerList),
 });
 
 export interface ParsedQuery {
@@ -159,6 +165,8 @@ export interface ListResponse {
 }
 export interface PickResponse {
   item: RestaurantView | null;
+  /** true: every candidate was evaluated, so no match exists. false: the scan cap stopped the search. */
+  searchedAll: boolean;
 }
 export interface DetailResponse {
   item: RestaurantView;

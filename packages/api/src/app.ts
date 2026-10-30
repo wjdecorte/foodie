@@ -5,7 +5,7 @@ import { restaurantRoutes, type AppDeps } from "./routes/restaurants";
 export type { AppDeps };
 
 /** Strips URLs (which may embed credentials) from a message before logging. */
-function safeMessage(err: unknown): string {
+export function safeMessage(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);
   return msg.replace(/\w+:\/\/\S+/g, "[url]");
 }
