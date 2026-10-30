@@ -152,6 +152,7 @@ export function BrowseApp() {
             data={data}
             browse={state}
             nearPending={state.nearMe !== null && near.coords === null}
+            origin={nearActive ? near.coords : null}
             onRetry={retry}
             onLoadMore={loadMore}
             onClearFilter={(label) => updateState((s) => clearFilter(s, label))}

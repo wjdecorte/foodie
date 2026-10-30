@@ -22,7 +22,18 @@ for (const v of views) {
       await page.getByRole("list", { name: "Restaurants" }).getByRole("listitem").first().waitFor();
       await page.screenshot({ path: `${dir}/${v.name}-${scheme}-filtered.png` });
 
+      // Row states: a Fail average, an unmatched place with no inspection, and an open disclosure.
+      await page.goto("/?areas=cobb");
+      await page.getByRole("list", { name: "Restaurants" }).getByRole("listitem").first().waitFor();
+      await page.locator("summary").first().click();
+      await page.screenshot({ path: `${dir}/${v.name}-${scheme}-disclosure.png` });
+      await page.goto("/?areas=cherokee");
+      await page.getByRole("list", { name: "Restaurants" }).getByRole("listitem").first().waitFor();
+      await page.screenshot({ path: `${dir}/${v.name}-${scheme}-no-inspection.png` });
+
       if (v.name.startsWith("desktop")) {
+        await page.goto("/?cuisines=italian&priceMin=2&priceMax=3&minGrade=A");
+        await page.getByRole("list", { name: "Restaurants" }).getByRole("listitem").first().waitFor();
         await page.getByRole("button", { name: /^Cuisine/ }).click();
         await page.screenshot({ path: `${dir}/${v.name}-${scheme}-cuisine-popover.png` });
       } else {

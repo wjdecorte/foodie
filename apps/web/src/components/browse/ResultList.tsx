@@ -1,44 +1,16 @@
 "use client";
 
-import type { RestaurantView } from "@askkevin/core";
 import { activeFilterLabels, type BrowseState, type FilterLabel } from "@/lib/filter-url";
-import { cuisineLabel } from "@/lib/cuisines";
 import { WarningTriangleIcon } from "@/components/icons";
+import { RestaurantRow } from "@/components/RestaurantRow";
+import { RowSkeleton } from "@/components/RowSkeleton";
 import type { RestaurantsState } from "@/hooks/use-restaurants";
-
-/** Minimal result row (Task 16 replaces it with the real RestaurantRow, HealthBadge and RatingBlock). */
-function ResultRow({ view }: { view: RestaurantView }) {
-  const e = view.establishment;
-  const cuisines = view.google?.status === "ok" ? view.google.cuisines : [];
-  return (
-    <li className="ak-row px-5 py-4">
-      <h3 className="text-md font-semibold leading-snug">{e.name}</h3>
-      <p className="mt-0.5 text-sm">{e.city}</p>
-      {cuisines.length > 0 && (
-        <p className="mt-2 flex flex-wrap gap-1.5">
-          {cuisines.map((c) => (
-            <span key={c} className="rounded-sm border border-panel-keyline px-1.5 text-xs">
-              {cuisineLabel(c)}
-            </span>
-          ))}
-        </p>
-      )}
-    </li>
-  );
-}
 
 function SkeletonRows({ count = 6 }: { count?: number }) {
   return (
     <ul aria-hidden="true" className="flex flex-col gap-3">
       {Array.from({ length: count }, (_, i) => (
-        <li key={i} data-testid="skeleton-row" className="ak-row px-5 py-4 opacity-90">
-          <div className="ak-skel h-5 w-3/5" />
-          <div className="ak-skel mt-2 h-4 w-1/4" />
-          <div className="mt-3 flex gap-2">
-            <div className="ak-skel h-5 w-14" />
-            <div className="ak-skel h-5 w-12" />
-          </div>
-        </li>
+        <RowSkeleton key={i} />
       ))}
     </ul>
   );
@@ -63,6 +35,7 @@ export function ResultList({
   data,
   browse,
   nearPending,
+  origin,
   onRetry,
   onLoadMore,
   onClearFilter,
@@ -72,6 +45,8 @@ export function ResultList({
   browse: BrowseState;
   /** nearme is in the URL but this tab has no position, so the list is not filtered by distance. */
   nearPending: boolean;
+  /** The user's rounded position, held in memory, when Near me is active (else null). Used only to compute badge distances. */
+  origin: { lat: number; lng: number } | null;
   onRetry: () => void;
   onLoadMore: () => void;
   onClearFilter: (label: FilterLabel) => void;
@@ -102,9 +77,7 @@ export function ResultList({
         </p>
       )}
 
-      {data.status === "loading" && (
-<SkeletonRows />
-      )}
+      {data.status === "loading" && <SkeletonRows />}
 
       {data.status === "error" && (
         <div role="alert" data-testid="error-state" className="flex flex-col items-start gap-3 rounded-panel border-2 border-error p-4">
@@ -157,7 +130,7 @@ export function ResultList({
         <>
           <ul aria-label="Restaurants" className="flex flex-col gap-3">
             {data.items.map((v) => (
-              <ResultRow key={v.establishment.id} view={v} />
+              <RestaurantRow key={v.establishment.id} view={v} origin={origin} />
             ))}
           </ul>
           {data.moreFailed && (

@@ -103,7 +103,7 @@ test.describe("desktop browse", () => {
           probe.remove();
           return c;
         };
-        const onSign = el.classList.contains("f-fill") || !!el.closest("header, section[aria-label='Filters']");
+        const onSign = el.classList.contains("f-fill") || el.classList.contains("f-sign") || !!el.closest("header, section[aria-label='Filters']");
         const want = resolve(onSign ? "--ak-color-focus-ring-on-sign" : "--ak-color-focus-ring");
         const ring = cs.outlineStyle === "solid" && parseFloat(cs.outlineWidth) >= 2 && cs.outlineColor === want;
         return { label: label.trim().replace(/\s+/g, " "), ring, tag: el.tagName };
