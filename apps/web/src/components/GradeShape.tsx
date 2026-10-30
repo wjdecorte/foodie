@@ -39,7 +39,7 @@ function Outline({ shape }: { shape: (typeof gradeShapes)[ShapeKey] }) {
 }
 
 /** Decorative: the text next to it (and the accessible name) carry the meaning. */
-export function GradeShape({ grade }: { grade: Grade | null }) {
+export function GradeShape({ grade, size = "md" }: { grade: Grade | null; size?: "md" | "sm" }) {
   const key: ShapeKey = grade ?? "none";
   const shape = gradeShapes[key];
   return (
@@ -50,7 +50,7 @@ export function GradeShape({ grade }: { grade: Grade | null }) {
       aria-hidden="true"
       focusable="false"
       data-grade-shape={shape}
-      className="size-10 shrink-0"
+      className={`${size === "sm" ? "size-7" : "size-10"} shrink-0`}
     >
       <g className={`${FILL[key]} stroke-border-strong`} strokeWidth="2" strokeLinejoin="round">
         <Outline shape={shape} />

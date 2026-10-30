@@ -1,5 +1,5 @@
 import { hc } from "hono/client";
-import type { AppType, ListResponse } from "@askkevin/api";
+import type { AppType, DetailResponse, ListResponse } from "@askkevin/api";
 
 /**
  * Typed client for GET /api/restaurants, built on `hc<AppType>` (the API app's own route types).
@@ -40,4 +40,32 @@ function isListResponse(v: unknown): v is ListResponse {
   if (typeof v !== "object" || v === null) return false;
   const o = v as Record<string, unknown>;
   return Array.isArray(o["items"]) && Array.isArray(o["ratingFilterSkipped"]) && typeof o["mayHaveMore"] === "boolean" && "nextCursor" in o;
+}
+
+/** GET /api/restaurants/:id. A 404 (unknown, malformed or non-candidate id) is an ApiError with status 404. */
+export async function fetchRestaurant(
+  id: string,
+  signal?: AbortSignal,
+  options: RestaurantsClientOptions = {},
+): Promise<DetailResponse> {
+  const client = hc<AppType>(options.baseUrl ?? "/api", options.fetch ? { fetch: options.fetch } : {});
+  const res = await client.restaurants[":id"].$get({ param: { id: encodeURIComponent(id) } }, signal ? { init: { signal } } : undefined);
+  if (!res.ok) throw new ApiError(res.status, `restaurant request failed (${res.status})`);
+  const body: unknown = await res.json();
+  if (!isDetailResponse(body)) throw new ApiError(res.status, "unexpected response shape");
+  return body;
+}
+
+function isDetailResponse(v: unknown): v is DetailResponse {
+  if (typeof v !== "object" || v === null) return false;
+  const o = v as Record<string, unknown>;
+  const item = o["item"];
+  return (
+    typeof item === "object" &&
+    item !== null &&
+    typeof (item as Record<string, unknown>)["establishment"] === "object" &&
+    typeof (item as Record<string, unknown>)["health"] === "object" &&
+    Array.isArray(o["inspections"]) &&
+    typeof o["sourceUrl"] === "string"
+  );
 }

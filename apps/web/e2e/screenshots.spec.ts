@@ -59,3 +59,30 @@ for (const v of views) {
     });
   }
 }
+
+// Task 18: the restaurant detail page (graded, no inspection, Fail, not found), full page.
+const detailShots = [
+  { file: "graded", area: "cobb", name: "Cobb Parkway Thai" },
+  { file: "no-inspection", area: "cherokee", name: "Ball Ground Biscuit Co." },
+  { file: "fail", area: "cobb", name: "Austell Road Tacos" },
+] as const;
+for (const v of views) {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`detail ${v.name} ${scheme}`, async ({ page, request }) => {
+      await page.setViewportSize(v.viewport);
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+      for (const s of detailShots) {
+        const res = await request.get(`/api/restaurants?areas=${s.area}`);
+        const items = ((await res.json()) as { items: { establishment: { id: string; name: string } }[] }).items;
+        const id = items.find((i) => i.establishment.name === s.name)!.establishment.id;
+        await page.goto(`/restaurants/${id}`);
+        await page.getByRole("heading", { level: 1, name: s.name }).waitFor();
+        await page.waitForTimeout(1200);
+        await page.screenshot({ path: `${dir}/detail-${s.file}-${v.name}-${scheme}.png`, fullPage: true });
+      }
+      await page.goto("/restaurants/not-a-uuid");
+      await page.getByRole("heading", { name: "Restaurant not found" }).waitFor();
+      await page.screenshot({ path: `${dir}/detail-not-found-${v.name}-${scheme}.png`, fullPage: true });
+    });
+  }
+}

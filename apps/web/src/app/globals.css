@@ -302,6 +302,9 @@
     line-height: 1;
     cursor: pointer;
   }
+  .ak-pin[data-static="true"] {
+    cursor: default;
+  }
   .ak-pin[data-tier="2"] { --pin-h: 2rem; --pin-fs: 0.875rem; }
   .ak-pin[data-tier="3"] { --pin-h: 2.25rem; --pin-fs: 0.9375rem; }
   .ak-pin[data-tier="4"] { --pin-h: 2.5rem; --pin-fs: 1rem; }

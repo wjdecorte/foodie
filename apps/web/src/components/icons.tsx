@@ -96,3 +96,10 @@ export const ListIcon = (p: P) => (
     <path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" />
   </Icon>
 );
+
+export const ArrowLeftIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M19 12H5" />
+    <path d="m11 6-6 6 6 6" />
+  </Icon>
+);

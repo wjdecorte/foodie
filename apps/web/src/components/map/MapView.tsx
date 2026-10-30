@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { RestaurantView } from "@askkevin/core";
-import { MapPinIcon } from "@/components/icons";
 import { boundsOfPoints, roundMapBounds, viewsToMarkers } from "@/lib/map";
-import { MAPS_KEY, MAP_ID, loadMapsLibs, type MapsLibs } from "./google-maps";
+import { MAPS_KEY, MAP_ID } from "./google-maps";
+import { MapNotice } from "./MapNotice";
 import { MarkerLayer } from "./marker-layer";
+import { useMapsLibs } from "./use-maps-libs";
 import { ViewTracker } from "./view-tracker";
 
 /** Georgia metro, used until the first fit. */
@@ -13,38 +14,6 @@ const DEFAULT_CENTER = { lat: 33.95, lng: -84.3 };
 const DEFAULT_ZOOM = 9;
 const FIT_PADDING_PX = 56;
 const PAN_ZOOM = 13;
-
-type LoadState = { status: "idle" } | { status: "loading" } | { status: "ready"; libs: MapsLibs } | { status: "error" };
-
-/**
- * Loads Google Maps once the pane is visible; never loads without a key. A failed load is retried
- * when the pane is shown again (phone tab) or by `retry`. Google reports a rejected key by calling
- * the global `gm_authFailure`; the handler lives only while this hook is mounted.
- */
-function useMapsLibs(visible: boolean): { lib: LoadState; authFailed: boolean; retry: () => void } {
-  const [state, setState] = useState<LoadState>({ status: "idle" });
-  const [authFailed, setAuthFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const wanted = visible && MAPS_KEY !== "";
-  useEffect(() => {
-    if (!wanted) return;
-    let alive = true;
-    const w = window as unknown as { gm_authFailure?: () => void };
-    w.gm_authFailure = () => alive && setAuthFailed(true);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- starting a load
-    setState((s) => (s.status === "ready" ? s : { status: "loading" }));
-    loadMapsLibs(MAPS_KEY).then(
-      (libs) => alive && setState({ status: "ready", libs }),
-      () => alive && setState({ status: "error" }),
-    );
-    return () => {
-      alive = false;
-      delete w.gm_authFailure;
-    };
-  }, [wanted, attempt]);
-  const retry = () => setAttempt((n) => n + 1);
-  return { lib: state, authFailed, retry };
-}
 
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -217,28 +186,7 @@ export function MapView({ items, ready, queryKey, boundsActive, visible, selecte
       </div>
 
       {unavailable && (
-        <div className="absolute inset-0 grid place-items-center p-6">
-          <p
-            role="status"
-            className="flex max-w-xs items-start gap-3 rounded-panel border-2 border-border-strong bg-surface-raised p-4 text-sm text-ink"
-          >
-            <MapPinIcon className="mt-0.5 size-5 shrink-0" />
-            <span>
-              <strong>Map unavailable</strong>:{" "}
-              {noKey
-                ? "no Google Maps key configured."
-                : authFailed
-                  ? "the Google Maps key was rejected."
-                  : "Google Maps failed to load."}{" "}
-              The list still works.
-              {failed && !authFailed && (
-                <button type="button" className="ak-btn ak-btn-page f-page mt-3 block text-sm" onClick={retry}>
-                  Try again
-                </button>
-              )}
-            </span>
-          </p>
-        </div>
+        <MapNotice reason={noKey ? "no-key" : authFailed ? "auth" : "load"} rest="The list still works." onRetry={failed && !authFailed ? retry : undefined} />
       )}
 
       {!unavailable && lib.status !== "ready" && visible && (

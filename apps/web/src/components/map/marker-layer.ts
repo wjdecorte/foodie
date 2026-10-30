@@ -41,6 +41,8 @@ export class MarkerLayer {
     private readonly Marker: typeof google.maps.marker.AdvancedMarkerElement,
     private readonly map: google.maps.Map,
     private readonly onToggle: (id: string) => void,
+    /** false = a plain, non-clickable marker (no role, no tab stop, no click): the single-marker detail map. */
+    private readonly interactive = true,
   ) {}
 
   sync(items: readonly MarkerData[], selectedId: string | null): void {
@@ -62,10 +64,11 @@ export class MarkerLayer {
           position: { lat: data.lat, lng: data.lng },
           content: el,
           zIndex,
-          gmpClickable: true,
+          gmpClickable: this.interactive,
         });
+        if (!this.interactive) el.dataset["static"] = "true";
         paint({ marker, el }, data, selected);
-        marker.addEventListener("gmp-click", onClick);
+        if (this.interactive) marker.addEventListener("gmp-click", onClick);
         this.entries.set(data.id, { marker, el, data, selected, onClick });
         continue;
       }

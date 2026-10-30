@@ -76,3 +76,13 @@ The e2e fake cannot prove how the real API behaves, so check these once with a r
 - [ ] Switch the OS to dark: the map follows (vector Map ID) and the markers stay legible.
 - [ ] Authentication failure: use a key with the wrong referrer; the notice "the Google Maps key was rejected" shows and the list works.
 - [ ] Block `maps.googleapis.com`: the notice "failed to load" and "Try again" show; unblock and retry works.
+
+## Restaurant detail page
+
+`/restaurants/<id>` (`src/app/restaurants/[id]/page.tsx`). The frame (green header, Back to results) and a skeleton are prerendered; the async `params` is read behind Suspense and the restaurant is fetched in the browser from `GET /api/restaurants/:id` (typed `hc<AppType>` client, `fetchRestaurant`), like the browse page. Blocks, top to bottom: the blue header panel (name, cuisine, price, address, "Open in Google Maps"), Health and Google rating side by side (stacked on phones), a single-marker location map, and the full inspection history (a real table, newest first, not capped by the 24-month window; older rows say "Outside the average window").
+
+- **Not found / errors.** An API 404 (unknown, malformed or non-candidate id) shows "Restaurant not found" with `<meta name="robots" content="noindex">`; a network failure or 5xx shows "Could not load this restaurant" with Retry. Because the fetch is client-side, the HTTP status of the document is always 200 (a real 404 would need a server-side lookup and `notFound()`, which would add a second data path next to the API for one status code). Revisit if the page is ever indexed.
+- **Title.** Static "Restaurant – Ask Kevin" until loaded, then "<name> – Ask Kevin" (set on `document.title`).
+- **Back to results.** Steps back in history when `document.referrer` is the browse page (filters and scroll restored by the browser), otherwise links to `/`. The href is always a browse URL; if `history.back()` goes nowhere (a link opened in a new tab) it navigates there after 400 ms.
+- **Map.** One non-interactive marker (no role, no tab stop, no selection), `gestureHandling: "cooperative"`, fixed height; same "Map unavailable" notice as browse (no key, rejected key, failed load with Try again).
+- **Reserved slots.** `data-slot="save"` (Task 19) and `data-slot="share"` (Task 20) in the header panel; they render nothing and have no width.
