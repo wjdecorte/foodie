@@ -420,3 +420,46 @@ it("sanity: the unique google_place_id index exists", async () => {
   const res = await db.execute(sql`select indexname from pg_indexes where indexname = 'establishment_google_place_id_uq'`);
   expect(res.rows).toHaveLength(1);
 });
+
+describe("cuisine tags", () => {
+  const tagsOf = async (id: string) =>
+    (await db.select().from(schema.establishmentCuisine).where(eq(schema.establishmentCuisine.establishmentId, id)))
+      .map((r) => r.cuisineSlug)
+      .sort();
+
+  it("assigning a match writes normalized tags and upserts the vocabulary", async () => {
+    const e = await seed();
+    await run(fake(() => [cand({ types: ["italian_restaurant", "pizza_restaurant", "food"], primaryType: "italian_restaurant" })]));
+    expect(await tagsOf(e.id)).toEqual(["italian", "pizza"]);
+    const vocab = (await db.select().from(schema.cuisineTag)).map((r) => r.slug);
+    expect(vocab).toEqual(expect.arrayContaining(["italian", "pizza"]));
+  });
+
+  it("unrecognised types yield the in-vocabulary tag 'other'", async () => {
+    const e = await seed();
+    await run(fake(() => [cand({ types: ["restaurant", "food"], primaryType: "restaurant" })]));
+    expect(await tagsOf(e.id)).toEqual(["other"]);
+  });
+
+  it("a refresh replaces stale tags, and writes tags for an already-matched untagged row", async () => {
+    await db.insert(schema.cuisineTag).values({ slug: "thai" }).onConflictDoNothing();
+    const stale = await seed({ dphId: "s", googlePlaceId: "g-s", lat: 1, lng: 2, coordsRefreshedAt: daysAgo(40) });
+    const untagged = await seed({ dphId: "u", googlePlaceId: "g-u", lat: 1, lng: 2, coordsRefreshedAt: daysAgo(40) });
+    await db.insert(schema.establishmentCuisine).values({ establishmentId: stale.id, cuisineSlug: "thai" });
+    const g = fake(() => [], (id) => cand({ id, types: ["mexican_restaurant"], primaryType: "mexican_restaurant" }));
+    await run(g);
+    expect(await tagsOf(stale.id)).toEqual(["mexican"]);
+    expect(await tagsOf(untagged.id)).toEqual(["mexican"]);
+    await db.update(establishment).set({ coordsRefreshedAt: daysAgo(40) });
+    await run(g); // idempotent rerun
+    expect(await tagsOf(stale.id)).toEqual(["mexican"]);
+  });
+
+  it("clearing a match removes its tags", async () => {
+    await db.insert(schema.cuisineTag).values({ slug: "thai" }).onConflictDoNothing();
+    const e = await seed({ googlePlaceId: "g-gone", lat: 1, lng: 2, coordsRefreshedAt: daysAgo(40) });
+    await db.insert(schema.establishmentCuisine).values({ establishmentId: e.id, cuisineSlug: "thai" });
+    await run(fake(() => [], () => null));
+    expect(await tagsOf(e.id)).toEqual([]);
+  });
+});

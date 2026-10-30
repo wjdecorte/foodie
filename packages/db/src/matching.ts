@@ -17,6 +17,7 @@
 //
 // Quota/timeout errors end the run quietly (progress so far is kept); anything that is not a
 // ProviderError is a bug and is rethrown.
+import { normalizeCuisine } from "@askkevin/core";
 import {
   isFoodPlace,
   MATCH_THRESHOLD,
@@ -29,7 +30,7 @@ import {
 } from "@askkevin/providers";
 import { and, asc, eq, isNotNull, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 import type { Db } from "./client.ts";
-import { establishment, matchReview } from "./schema.ts";
+import { cuisineTag, establishment, establishmentCuisine, matchReview } from "./schema.ts";
 
 const DAY_MS = 86_400_000;
 /** Lowest score worth a human look. */
@@ -103,10 +104,13 @@ export async function runMatching(deps: RunMatchingDeps): Promise<RunMatchingRes
     const ok = await guarded(async () => {
       const found = await google.lookup(row.placeId!);
       if (found && found.businessStatus !== "CLOSED_PERMANENTLY") {
-        await db
-          .update(establishment)
-          .set({ lat: found.lat, lng: found.lng, coordsRefreshedAt: now, updatedAt: now })
-          .where(eq(establishment.id, row.id));
+        await db.transaction(async (tx) => {
+          await tx
+            .update(establishment)
+            .set({ lat: found.lat, lng: found.lng, coordsRefreshedAt: now, updatedAt: now })
+            .where(eq(establishment.id, row.id));
+          await replaceCuisineTags(tx, row.id, found);
+        });
         result.refreshed++;
       } else {
         await db.transaction(async (tx) => {
@@ -123,6 +127,7 @@ export async function runMatching(deps: RunMatchingDeps): Promise<RunMatchingRes
             })
             .where(eq(establishment.id, row.id));
           await dropPendingReviews(tx, row.id);
+          await tx.delete(establishmentCuisine).where(eq(establishmentCuisine.establishmentId, row.id));
         });
         clearedNow.push(row.id);
         result.cleared++;
@@ -216,6 +221,7 @@ export async function runMatching(deps: RunMatchingDeps): Promise<RunMatchingRes
           .returning({ id: establishment.id });
         if (updated.length === 0) return false;
         await dropPendingReviews(tx, id);
+        await replaceCuisineTags(tx, id, c);
         return true;
       });
     } catch (e) {
@@ -236,4 +242,22 @@ async function dropPendingReviews(tx: Pick<Db, "delete">, establishmentId: strin
         eq(matchReview.status, "pending"),
       ),
     );
+}
+
+/**
+ * Stores the establishment's normalized cuisine tags (from the Google place types), replacing
+ * any previous set. normalizeCuisine always yields at least "other", so the vocabulary FK holds.
+ */
+async function replaceCuisineTags(
+  tx: Pick<Db, "insert" | "delete">,
+  establishmentId: string,
+  c: Pick<MatchCandidate, "types" | "primaryType">,
+): Promise<void> {
+  const tags = normalizeCuisine(c.primaryType ? [...c.types, c.primaryType] : c.types);
+  await tx
+    .insert(cuisineTag)
+    .values(tags.map((slug) => ({ slug })))
+    .onConflictDoNothing();
+  await tx.delete(establishmentCuisine).where(eq(establishmentCuisine.establishmentId, establishmentId));
+  await tx.insert(establishmentCuisine).values(tags.map((cuisineSlug) => ({ establishmentId, cuisineSlug })));
 }
