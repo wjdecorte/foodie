@@ -6,7 +6,7 @@ import { ExternalLinkIcon } from "./icons";
 export function GoogleLabel({ url, restaurant }: { url: string | null; restaurant: string }) {
   if (!url) return <span>Google</span>;
   return (
-    <a href={url} target="_blank" rel="noopener noreferrer" data-testid="google-link" className="f-page inline-flex items-center gap-1 font-semibold">
+    <a href={url} target="_blank" rel="noopener noreferrer" data-testid="google-link" className="f-page inline-flex items-center gap-1 font-semibold max-sm:-my-3.5 max-sm:py-3.5">
       <span aria-hidden="true">Google</span>
       <ExternalLinkIcon className="size-3.5" />
       <span className="sr-only">Google listing for {restaurant} (opens in a new tab)</span>

@@ -14,14 +14,16 @@ import { Slot, StatBox } from "./StatBox";
  */
 export function RestaurantRow({ view, origin }: { view: RestaurantView; origin: { lat: number; lng: number } | null }) {
   const e = view.establishment;
-  const cuisines = view.google?.cuisines ?? [];
+  // Only an ok Google block may speak for cuisine and price.
+  const google = view.google?.status === "ok" ? view.google : null;
+  const cuisines = google?.cuisines ?? [];
   const marker = markerLabel(e, origin);
   const rating = ratingState(view.google);
 
   return (
     <li data-testid="restaurant-row" className="ak-row flex flex-col gap-2.5 px-4 py-3.5">
       <div className="flex items-start justify-between gap-3">
-        <h3 className="min-w-0 text-md font-semibold leading-snug">
+        <h3 className="min-h-[2lh] min-w-0 text-md font-semibold leading-snug">
           <a href={`/restaurants/${e.id}`} className="f-sign text-on-panel [overflow-wrap:anywhere]">
             {e.name}
           </a>
@@ -39,9 +41,9 @@ export function RestaurantRow({ view, origin }: { view: RestaurantView; origin: 
         </p>
         {/*
           Task 19: the Save / shortlist control goes here. Nothing is rendered yet; the 44px box
-          keeps its layout space (negative margins so it does not add height to the row).
+          will be a 44px box; zero width until then so it does not narrow the tags.
         */}
-        <div data-slot="save" className="-my-2.5 size-11 shrink-0" />
+        <div data-slot="save" className="w-0 shrink-0" />
       </div>
       <StatBox
         rating={
@@ -49,7 +51,7 @@ export function RestaurantRow({ view, origin }: { view: RestaurantView; origin: 
             <RatingValue google={view.google} />
           </Slot>
         }
-        price={<PriceTier tier={view.google?.priceTier} />}
+        price={<PriceTier tier={google?.priceTier} />}
         health={<HealthBadge health={view.health} />}
       />
     </li>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type FocusEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import type { HealthSummary } from "@askkevin/core";
 import { DPH_PORTAL_URL, gradeLabel, healthDisclosureText, healthState } from "@/lib/row-format";
 import { ChevronDownIcon, ExternalLinkIcon } from "./icons";
@@ -8,7 +8,7 @@ import { GradeShape } from "./GradeShape";
 
 function OfficialRecordLink() {
   return (
-    <a href={DPH_PORTAL_URL} target="_blank" rel="noopener noreferrer" className="f-page inline-flex items-center gap-1 font-semibold">
+    <a href={DPH_PORTAL_URL} target="_blank" rel="noopener noreferrer" className="f-page inline-flex items-center gap-1 font-semibold max-sm:min-h-11">
       Official record
       <ExternalLinkIcon className="size-3.5" />
       <span className="sr-only"> (Georgia DPH inspection portal, opens in a new tab)</span>
@@ -26,6 +26,19 @@ export function HealthBadge({ health }: { health: HealthSummary }) {
   const state = healthState(health);
   const detailsRef = useRef<HTMLDetailsElement>(null);
   const disclosure = healthDisclosureText(health);
+  const [open, setOpen] = useState(false);
+
+  // An outside click closes the panel (Safari does not focus <summary> on click, so blur alone is
+  // not enough). The listener exists only while open.
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      const d = detailsRef.current;
+      if (d && !d.contains(e.target as Node)) d.open = false;
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [open]);
   const label = gradeLabel(health);
 
   const noGrade = state.kind !== "graded";
@@ -63,6 +76,7 @@ export function HealthBadge({ health }: { health: HealthSummary }) {
       data-testid="health"
       data-state={state.kind}
       className="group"
+      onToggle={(e) => setOpen(e.currentTarget.open)}
       onKeyDown={onKeyDown}
       onBlur={onBlur}
     >
