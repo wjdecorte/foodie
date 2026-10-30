@@ -9,3 +9,9 @@ coverage/
 *.tsbuildinfo
 .DS_Store
 next-env.d.ts
+
+# Impeccable local state (generated mocks, captures, build state, caches)
+**/.impeccable/mocks/
+**/.impeccable/review/
+**/.impeccable/build/
+**/.impeccable/live/
