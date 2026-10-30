@@ -111,6 +111,26 @@ export async function getCandidateById(db: Db, id: string): Promise<CandidateRow
   return (await loadRows(db, [row]))[0] ?? null;
 }
 
+/** Candidates for the given ids, returned in the order of `ids`; unknown, malformed and non-candidate ids are dropped. */
+export async function getCandidatesByIds(db: Db, ids: string[]): Promise<CandidateRow[]> {
+  const valid = [...new Set(ids.filter((i) => UUID_RE.test(i)).map((i) => i.toLowerCase()))];
+  if (valid.length === 0) return [];
+  const rows = await db
+    .select()
+    .from(establishment)
+    .where(
+      and(
+        inArray(establishment.id, valid),
+        isNotNull(establishment.area),
+        isNotNull(establishment.lat),
+        isNotNull(establishment.lng),
+      ),
+    );
+  const loaded = await loadRows(db, rows);
+  const byId = new Map(loaded.map((r) => [r.establishment.id, r]));
+  return valid.map((id) => byId.get(id)).filter((r): r is CandidateRow => r !== undefined);
+}
+
 export async function queryCandidates(
   db: Db,
   f: Filters,

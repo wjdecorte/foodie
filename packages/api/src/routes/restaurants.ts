@@ -16,7 +16,14 @@ import {
   type PickResponse,
 } from "../schemas";
 
+/** Resolves the signed-in user for a request; null = signed out. Task 20 supplies the Clerk implementation. */
+export type Authenticator = (req: Request) => Promise<{ userId: string } | null>;
+
 export interface AppDeps {
+  /** Absent = every /shortlists route answers 401. */
+  auth?: Authenticator;
+  /** Share-token generator; default 32 random bytes, base64url. */
+  randomToken?: () => string;
   db: Db;
   /** null = no Google key: every matched restaurant is "unavailable", with no calls and no budget use. */
   google: RatingProvider | null;
@@ -75,14 +82,20 @@ function splitFilters(f: Filters): { health: Filters; post: Filters; hasPost: bo
   return { health, post, hasPost: f.priceMin !== undefined || f.priceMax !== undefined || f.minGoogle !== undefined || f.minReviews !== undefined };
 }
 
-export function restaurantRoutes(deps: AppDeps) {
+/** Enrichment dependencies shared by every route that builds RestaurantViews. */
+export function makeEnrichDeps(deps: AppDeps) {
   const now = deps.now ?? (() => new Date());
-  const enrichDeps = () => ({
+  return () => ({
     google: deps.google ?? NO_PROVIDER,
     budget: deps.google ? deps.budget : NO_BUDGET,
     cache: deps.cache,
     now: now(),
   });
+}
+
+export function restaurantRoutes(deps: AppDeps) {
+  const now = deps.now ?? (() => new Date());
+  const enrichDeps = makeEnrichDeps(deps);
 
   /** Health-only pre-pass on unenriched rows (needs no Google data). */
   function healthSurvivors(rows: CandidateRow[], health: Filters): CandidateRow[] {

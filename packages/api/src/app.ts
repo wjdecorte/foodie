@@ -1,8 +1,9 @@
 import { Hono } from "hono";
 import { InvalidCursorError } from "@askkevin/db";
-import { restaurantRoutes, type AppDeps } from "./routes/restaurants";
+import { restaurantRoutes, type AppDeps, type Authenticator } from "./routes/restaurants";
+import { shortlistRoutes } from "./routes/shortlists";
 
-export type { AppDeps };
+export type { AppDeps, Authenticator };
 
 /** Strips URLs (which may embed credentials) from a message before logging. */
 export function safeMessage(err: unknown): string {
@@ -13,6 +14,7 @@ export function safeMessage(err: unknown): string {
 export function createApp(deps: AppDeps) {
   return new Hono()
     .route("/", restaurantRoutes(deps))
+    .route("/", shortlistRoutes(deps))
     .notFound((c) => c.json({ error: "not_found" as const }, 404))
     .onError((err, c) => {
       if (err instanceof InvalidCursorError) return c.json({ error: "invalid_cursor" as const }, 400);

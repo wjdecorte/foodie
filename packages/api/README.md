@@ -47,6 +47,31 @@ A list request scans candidates in id order in batches of `max(limit, 10)` (at m
 
 `/restaurants/pick` starts at a random uuid, wraps once, and scans up to 600 candidates (200 per SQL page). Health filters and `exclude` are applied locally, survivors are shuffled, and ratings are fetched for one item (no rating filters) or in groups of 5 until one passes. `{item, searchedAll}`: `searchedAll: true` with `item: null` means every candidate was evaluated and none matches; `searchedAll: false` with `item: null` means the scan cap stopped the search.
 
+## Shortlists and sharing
+
+Authentication is an injected dependency: `createApp({ ..., auth })` with `type Authenticator = (req: Request) => Promise<{ userId: string } | null>`. When `auth` is absent, returns `null`, or throws, every `/shortlists*` route answers `401 {"error":"unauthorized"}` (an authenticator error is never a 500 and is never echoed). Task 20 supplies the Clerk implementation. `GET /s/:token` never needs auth.
+
+All paths below are under the `/api` mount. A list that is missing or belongs to someone else is always `404 {"error":"not_found"}` (never 403); malformed ids are 404 too.
+
+| Endpoint | Result |
+| --- | --- |
+| `GET /shortlists` | `{shortlists: [{id, name, itemCount, createdAt, shared}]}`, newest first |
+| `POST /shortlists` `{name}` | 201 `{shortlist}` |
+| `GET /shortlists/:id` | `{shortlist, items: RestaurantView[]}` in position order, enriched like `/restaurants/:id` (provider failure gives unavailable ratings, not an error) |
+| `PATCH /shortlists/:id` `{name}` | `{shortlist}` |
+| `DELETE /shortlists/:id` | 204; cascades items and the share row |
+| `POST /shortlists/:id/items` `{establishmentId}` | 200 `{shortlist, items}`; appends at the end, idempotent; non-candidate or unknown establishment is 404 |
+| `DELETE /shortlists/:id/items/:establishmentId` | 204, idempotent |
+| `PUT /shortlists/:id/order` `{establishmentIds}` | 200 `{shortlist, items}`; must be a permutation of the current items, else 400 `invalid_order` |
+| `POST /shortlists/merge` `{establishmentIds}` | `{shortlistId, added, ignored}`; merges into the oldest list (creates "My shortlist" if none), idempotent, ignores unknown/non-candidate/malformed ids. For merging a signed-out local list on sign-in |
+| `POST /shortlists/:id/share` | `{token, url: "/s/<token>"}`; returns the existing token while active; after a revoke it rotates to a new token (the old one stays dead) |
+| `DELETE /shortlists/:id/share` | 204, idempotent; revokes the link |
+| `GET /s/:token` | public `{name, items: RestaurantView[]}`; 404 for unknown, revoked, deleted-list or malformed tokens; `Cache-Control: no-store`, `X-Robots-Tag: noindex`; never contains owner data |
+
+Tokens are 32 random bytes from `node:crypto`, base64url (43 chars, 256 bits), with no user data. `createApp({ randomToken })` overrides the generator for tests. Tokens are only compared through the database lookup.
+
+Limits: 20 shortlists per user and 200 items per list (409 `{"error":"limit_reached"}`); names are trimmed, 1-60 chars (400 `invalid_body`); `merge` takes at most 200 ids (items beyond a list's cap are reported as `ignored`). Mutations take a per-user advisory lock, so concurrent merges and adds cannot exceed limits or duplicate rows.
+
 ## Operations
 
 The in-memory rating cache and daily Google budget are per server instance, so the effective daily spend is instances x `GOOGLE_DAILY_BUDGET`.
