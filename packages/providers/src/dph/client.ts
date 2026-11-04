@@ -12,7 +12,7 @@ import {
   type DphSourceOptions,
 } from "./types";
 
-export const USER_AGENT = "AskKevin/0.1 (+mailto:contact@example.invalid)";
+export const USER_AGENT = "AskKevin/0.1";
 export const DEFAULT_BASE_URL = "https://ga.healthinspections.us/stateofgeorgia/API/index.cfm";
 export const COUNTIES = ["Cherokee", "Forsyth", "Cobb", "Fulton", "DeKalb"] as const;
 const MIN_DELAY_MS = 1000;

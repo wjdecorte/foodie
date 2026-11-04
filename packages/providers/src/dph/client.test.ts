@@ -155,7 +155,7 @@ describe("politeness", () => {
     await source.getInspections("a");
     const h = new Headers(calls[0]!.init?.headers);
     expect(h.get("user-agent")).toBe(USER_AGENT);
-    expect(USER_AGENT).toContain("mailto:");
+    expect(USER_AGENT).not.toContain("@");
   });
 
   it("waits at least 1000ms between requests, even if a lower delay is configured", async () => {

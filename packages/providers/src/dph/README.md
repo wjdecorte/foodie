@@ -62,7 +62,7 @@ details are never stored.
 ## Behaviour
 
 - Parsers validate with zod; any unexpected shape throws `DphLayoutError` (never `[]`).
-- `User-Agent: AskKevin/0.1 (+mailto:contact@example.invalid)`.
+- `User-Agent: AskKevin/0.1` (no contact details on purpose).
 - One request at a time; at least 1000 ms from the previous request's completion to the next
   start (`delayMs` below 1000 is raised). Pacing state is per `createDphSource` instance:
   use one instance per process.
