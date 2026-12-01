@@ -28,7 +28,7 @@ import {
   type MatchCandidate,
   type MatchProvider,
 } from "@askkevin/providers";
-import { and, asc, eq, isNotNull, isNull, lt, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 import type { Db } from "./client.ts";
 import { cuisineTag, establishment, establishmentCuisine, matchReview } from "./schema.ts";
 
@@ -165,7 +165,7 @@ export async function runMatching(deps: RunMatchingDeps): Promise<RunMatchingRes
         .sort((a, b) => b.score - a.score);
       const best = scored[0];
 
-      if (best && best.score >= MATCH_THRESHOLD && (await assign(row.id, best.c, best.score))) {
+      if (best && best.score >= MATCH_THRESHOLD && (await assign(db, row.id, best.c, best.score, now))) {
         result.matched++;
         return;
       }
@@ -196,39 +196,110 @@ export async function runMatching(deps: RunMatchingDeps): Promise<RunMatchingRes
     if (!ok) return result;
   }
   return result;
+}
 
-  /** One transaction; false when another establishment already owns the candidate id. */
-  async function assign(id: string, c: MatchCandidate, score: number): Promise<boolean> {
-    try {
-      return await db.transaction(async (tx) => {
-        const updated = await tx
-          .update(establishment)
-          .set({
-            googlePlaceId: c.id,
-            matchConfidence: score,
-            lat: c.lat,
-            lng: c.lng,
-            coordsRefreshedAt: now,
-            matchAttemptedAt: now,
-            updatedAt: now,
-          })
-          .where(
-            and(
-              eq(establishment.id, id),
-              sql`NOT EXISTS (SELECT 1 FROM ${establishment} o WHERE o.google_place_id = ${c.id} AND o.id <> ${id})`,
-            ),
-          )
-          .returning({ id: establishment.id });
-        if (updated.length === 0) return false;
-        await dropPendingReviews(tx, id);
-        await replaceCuisineTags(tx, id, c);
-        return true;
-      });
-    } catch (e) {
-      if (uniqueViolation(e)) return false; // lost a race for the same place id
-      throw e;
-    }
+/** One transaction; false when another establishment already owns the candidate id. */
+async function assign(db: Db, id: string, c: MatchCandidate, score: number, now: Date): Promise<boolean> {
+  try {
+    return await db.transaction(async (tx) => {
+      const updated = await tx
+        .update(establishment)
+        .set({
+          googlePlaceId: c.id,
+          matchConfidence: score,
+          lat: c.lat,
+          lng: c.lng,
+          coordsRefreshedAt: now,
+          matchAttemptedAt: now,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(establishment.id, id),
+            sql`NOT EXISTS (SELECT 1 FROM ${establishment} o WHERE o.google_place_id = ${c.id} AND o.id <> ${id})`,
+          ),
+        )
+        .returning({ id: establishment.id });
+      if (updated.length === 0) return false;
+      await dropPendingReviews(tx, id);
+      await replaceCuisineTags(tx, id, c);
+      return true;
+    });
+  } catch (e) {
+    if (uniqueViolation(e)) return false; // lost a race for the same place id
+    throw e;
   }
+}
+
+export interface PendingReview {
+  id: string;
+  establishmentId: string;
+  establishmentName: string;
+  establishmentAddress: string;
+  establishmentCity: string;
+  candidateId: string;
+  candidateName: string;
+  candidateAddress: string;
+  score: number;
+}
+
+/** Pending Google review rows with their establishment, best score first. */
+export async function listPendingReviews(db: Db): Promise<PendingReview[]> {
+  return db
+    .select({
+      id: matchReview.id,
+      establishmentId: matchReview.establishmentId,
+      establishmentName: establishment.name,
+      establishmentAddress: establishment.address,
+      establishmentCity: establishment.city,
+      candidateId: matchReview.candidateId,
+      candidateName: matchReview.candidateName,
+      candidateAddress: matchReview.candidateAddress,
+      score: matchReview.score,
+    })
+    .from(matchReview)
+    .innerJoin(establishment, eq(establishment.id, matchReview.establishmentId))
+    .where(and(eq(matchReview.provider, "google"), eq(matchReview.status, "pending")))
+    .orderBy(desc(matchReview.score), asc(matchReview.id));
+}
+
+export type ReviewOutcome = "accepted" | "rejected" | "conflict" | "gone" | "not_found";
+
+/**
+ * Decides one pending review. Accept re-reads the place (fresh coordinates and types, which the
+ * review row does not hold) and stores it with the review's score; a place that is gone, closed,
+ * or already owned by another establishment leaves the establishment alone and rejects the row.
+ * Provider errors propagate.
+ */
+export async function resolveReview(deps: {
+  db: Db;
+  google: MatchProvider;
+  now: Date;
+  reviewId: string;
+  decision: "accept" | "reject";
+}): Promise<ReviewOutcome> {
+  const { db, google, now, reviewId, decision } = deps;
+  const [rv] = await db
+    .select()
+    .from(matchReview)
+    .where(and(eq(matchReview.id, reviewId), eq(matchReview.provider, "google"), eq(matchReview.status, "pending")));
+  if (!rv) return "not_found";
+  const mark = (status: "accepted" | "rejected") =>
+    db.update(matchReview).set({ status }).where(eq(matchReview.id, rv.id));
+  if (decision === "reject") {
+    await mark("rejected");
+    return "rejected";
+  }
+  const found = await google.lookup(rv.candidateId);
+  if (!found || found.businessStatus === "CLOSED_PERMANENTLY") {
+    await mark("rejected");
+    return "gone";
+  }
+  // Mark first so assign's dropPendingReviews (pending only) keeps this row as the record.
+  await mark("accepted");
+  if (await assign(db, rv.establishmentId, found, rv.score, now)) return "accepted";
+  await mark("rejected");
+  return "conflict";
 }
 
 /** A matched or cleared establishment has no use for its still-pending Google review rows. */

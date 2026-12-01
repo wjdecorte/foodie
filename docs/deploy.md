@@ -25,6 +25,14 @@ Fulton and DeKalb take much longer. For a demo, one or two counties is enough. `
 Google Places and is billed against your Google account; start with a small `--limit`.
 Both commands are resumable and safe to re-run.
 
+`match` queues near-misses (score 0.6 to 0.85) for a human look. List them, then decide by id
+(accept re-reads the place from Google; a place already matched elsewhere comes back `conflict`):
+
+```bash
+pnpm --filter @askkevin/db ops review
+pnpm --filter @askkevin/db ops review --accept <id> --reject <id>
+```
+
 ## 3. Vercel environment variables (Production and Preview)
 
 | Variable | Purpose |
