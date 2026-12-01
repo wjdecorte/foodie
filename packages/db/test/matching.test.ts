@@ -9,7 +9,7 @@ import {
   type MatchProvider,
 } from "@askkevin/providers";
 import { schema, type Db } from "../src/index.ts";
-import { runMatching } from "../src/matching.ts";
+import { listPendingReviews, resolveReview, runMatching } from "../src/matching.ts";
 import { createTestDb } from "./harness.ts";
 
 const { establishment, matchReview } = schema;
@@ -461,5 +461,83 @@ describe("cuisine tags", () => {
     await db.insert(schema.establishmentCuisine).values({ establishmentId: e.id, cuisineSlug: "thai" });
     await run(fake(() => [], () => null));
     expect(await tagsOf(e.id)).toEqual([]);
+  });
+});
+
+describe("match review", () => {
+  async function queue(estId: string, candidateId = "g-luigis", score = 0.7) {
+    const [rv] = await db
+      .insert(matchReview)
+      .values({
+        establishmentId: estId,
+        provider: "google",
+        candidateId,
+        candidateName: "Luigi's Trattoria",
+        candidateAddress: "123 Canton St, Roswell, GA 30075, USA",
+        score,
+      })
+      .returning();
+    return rv!;
+  }
+  const resolve = (google: MatchProvider, reviewId: string, decision: "accept" | "reject") =>
+    resolveReview({ db, google, now: NOW, reviewId, decision });
+
+  it("lists pending reviews with the establishment, best score first", async () => {
+    const e = await seed();
+    await queue(e.id, "g-low", 0.62);
+    await queue(e.id, "g-high", 0.71);
+    const decided = await queue((await seed({ name: "OTHER" })).id, "g-x");
+    await db.update(matchReview).set({ status: "rejected" }).where(eq(matchReview.id, decided.id));
+    const rows = await listPendingReviews(db);
+    expect(rows.map((r) => r.candidateId)).toEqual(["g-high", "g-low"]);
+    expect(rows[0]).toMatchObject({ establishmentName: "LUIGIS TRATTORIA", establishmentAddress: "123 CANTON ST" });
+  });
+
+  it("accept looks up the place, stores it with the review score, and drops sibling reviews", async () => {
+    const e = await seed();
+    const rv = await queue(e.id, "g-luigis", 0.7);
+    await queue(e.id, "g-other", 0.65);
+    const g = fake(undefined, () => cand());
+    expect(await resolve(g, rv.id, "accept")).toBe("accepted");
+    expect(g.lookups).toEqual(["g-luigis"]);
+    const row = await load(e.id);
+    expect(row.googlePlaceId).toBe("g-luigis");
+    expect(row.matchConfidence).toBeCloseTo(0.7, 5);
+    expect(row.lat).toBeCloseTo(34.0232, 6);
+    expect(row.coordsRefreshedAt).toEqual(NOW);
+    const reviews = await db.select().from(matchReview);
+    expect(reviews.map((r) => [r.candidateId, r.status])).toEqual([["g-luigis", "accepted"]]);
+  });
+
+  it("accept refuses a place another establishment already owns, and rejects the review", async () => {
+    await seed({ googlePlaceId: "g-luigis", lat: 1, lng: 1 });
+    const e = await seed();
+    const rv = await queue(e.id);
+    expect(await resolve(fake(undefined, () => cand()), rv.id, "accept")).toBe("conflict");
+    expect((await load(e.id)).googlePlaceId).toBeNull();
+    expect((await db.select().from(matchReview))[0]!.status).toBe("rejected");
+  });
+
+  it("accept of a place that is gone or closed changes nothing but the review", async () => {
+    const e = await seed();
+    const rv = await queue(e.id);
+    expect(await resolve(fake(undefined, () => null), rv.id, "accept")).toBe("gone");
+    const rv2 = await queue(e.id, "g-closed");
+    expect(await resolve(fake(undefined, () => cand({ businessStatus: "CLOSED_PERMANENTLY" })), rv2.id, "accept")).toBe(
+      "gone",
+    );
+    expect((await load(e.id)).googlePlaceId).toBeNull();
+    expect((await db.select().from(matchReview)).map((r) => r.status)).toEqual(["rejected", "rejected"]);
+  });
+
+  it("reject marks the review without calling Google; unknown or decided ids are not_found", async () => {
+    const e = await seed();
+    const rv = await queue(e.id);
+    const g = fake();
+    expect(await resolve(g, rv.id, "reject")).toBe("rejected");
+    expect(g.lookups).toEqual([]);
+    expect((await db.select().from(matchReview))[0]!.status).toBe("rejected");
+    expect(await resolve(g, rv.id, "accept")).toBe("not_found");
+    expect(await resolve(g, "00000000-0000-0000-0000-000000000000", "reject")).toBe("not_found");
   });
 });
