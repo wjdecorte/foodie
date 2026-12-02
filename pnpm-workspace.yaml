@@ -10,3 +10,9 @@ allowBuilds:
   sharp: false
   ssh2: false
   unrs-resolver: false
+auditConfig:
+  ignoreGhsas:
+    # cross-spawn <7.1.0, Windows-only command injection; reached only through eslint (dev).
+    # The patched 7.1.x line was published 2026-11-28. Jason chose (2026-12-01) to ignore it
+    # until it has aged: remove this entry and upgrade after 2026-12-15.
+    - GHSA-ghv9-86vm-4v8m
