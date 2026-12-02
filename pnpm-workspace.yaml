@@ -1,6 +1,12 @@
 packages:
   - "apps/*"
   - "packages/*"
+# Install scripts pnpm may run. All are off: each package works from prebuilt binaries or
+# optional native fallbacks, and CI fails (ERR_PNPM_IGNORED_BUILDS) on any unlisted one.
 allowBuilds:
+  cpu-features: false
+  esbuild: false
+  protobufjs: false
   sharp: false
+  ssh2: false
   unrs-resolver: false
